@@ -26,6 +26,9 @@ function toForm(piece) {
     tags: (p.tags || []).join(", "),
     permalink: p.permalink || "",
     score: p.score ?? null,
+    visual_brief: p.visual_brief || "",
+    slides: p.slides?.length ? [...p.slides] : [""],
+    canva_url: p.canva_url || "",
   };
 }
 
@@ -56,6 +59,9 @@ function fromForm(f) {
     tags: f.tags,
     permalink: f.permalink,
     score: f.score,
+    visual_brief: f.visual_brief,
+    slides: f.slides,
+    canva_url: f.canva_url,
   };
 }
 
@@ -63,7 +69,7 @@ function fromForm(f) {
  * piece: fila de mk_content (con id) o valores iniciales para una nueva
  * (puede traer `date` "YYYY-MM-DD" y `time`).
  */
-export default function PieceEditor({ piece, pillars = [], series = [], onClose, onSaved, onDeleted }) {
+export default function PieceEditor({ piece, pillars = [], series = [], onClose, onSaved, onDeleted, onOpen }) {
   const toast = useToast();
   const isNew = !piece?.id;
   const [form, setForm] = useState(() => toForm(piece));
@@ -95,6 +101,11 @@ export default function PieceEditor({ piece, pillars = [], series = [], onClose,
   }, [isNew, onClose]);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }));
+  const setSlide = (i) => (e) => setForm((f) => ({ ...f, slides: f.slides.map((t, j) => (j === i ? e.target.value : t)) }));
+  const addSlide = () => setForm((f) => ({ ...f, slides: [...f.slides, ""] }));
+  const removeSlide = (i) => setForm((f) => ({ ...f, slides: f.slides.length > 1 ? f.slides.filter((_, j) => j !== i) : [""] }));
+  const isCarousel = form.format === "carrusel";
+  const canvaOk = /^https?:\/\//i.test(form.canva_url.trim());
 
   async function save(e) {
     e?.preventDefault();
@@ -159,6 +170,13 @@ export default function PieceEditor({ piece, pillars = [], series = [], onClose,
     }
   }
 
+  // Saltar a otra versión de la misma idea (avisa si hay cambios sin guardar).
+  function openVersion(v) {
+    const dirty = JSON.stringify(fromForm(form)) !== JSON.stringify(fromForm(toForm(piece)));
+    if (dirty && !confirm("Tenés cambios sin guardar en esta pieza. ¿Abrir la otra versión igual?")) return;
+    onOpen?.(v);
+  }
+
   async function discard() {
     setSaving(true);
     try {
@@ -177,7 +195,14 @@ export default function PieceEditor({ piece, pillars = [], series = [], onClose,
     <div className="mk-cal-modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <form className="mk-cal-modal" onSubmit={save} role="dialog" aria-modal="true" aria-label={isNew ? "Nueva pieza" : "Editar pieza"}>
         <div className="mk-cal-modal-head">
-          <h2>{isNew ? "Nueva pieza" : "Editar pieza"}</h2>
+          <h2>
+            {isNew ? "Nueva pieza" : "Editar pieza"}
+            {NETWORK_BY_ID[form.network] && (
+              <span className="mk-cal-net mk-cal-modal-net" style={{ "--c": NETWORK_BY_ID[form.network].color }}>
+                {NETWORK_BY_ID[form.network].label}
+              </span>
+            )}
+          </h2>
           <button type="button" className="mk-cal-x" onClick={onClose} aria-label="Cerrar">
             ×
           </button>
@@ -273,9 +298,65 @@ export default function PieceEditor({ piece, pillars = [], series = [], onClose,
             <span className="adm-label">Guion</span>
             <textarea className="adm-textarea" value={form.script} onChange={set("script")} />
           </label>
+
+          <fieldset className="mk-cal-visual">
+            <legend className="adm-label">Gráfica</legend>
+            <label className="mk-cal-field">
+              <span className="adm-label">Qué tiene que decir la gráfica</span>
+              <textarea
+                className="adm-textarea mk-cal-ta-sm"
+                value={form.visual_brief}
+                onChange={set("visual_brief")}
+                placeholder="La idea de la imagen: qué se ve, qué dato o mensaje tiene que quedar claro"
+              />
+            </label>
+            <div className="mk-cal-field">
+              <span className="adm-label">{isCarousel ? "Textos de cada slide" : "Textos de la foto"}</span>
+              <ol className="mk-cal-slides">
+                {form.slides.map((text, i) => (
+                  <li key={i} className="mk-cal-slide">
+                    <span className="mk-cal-slide-num">{isCarousel ? `Slide ${i + 1}` : form.slides.length > 1 ? `Imagen ${i + 1}` : "Texto"}</span>
+                    <textarea
+                      className="adm-textarea mk-cal-ta-xs"
+                      value={text}
+                      onChange={setSlide(i)}
+                      placeholder={isCarousel ? (i === 0 ? "Portada: el gancho del carrusel" : "Lo que dice esta slide") : "Lo que va escrito sobre la imagen"}
+                    />
+                    {(form.slides.length > 1 || text) && (
+                      <button type="button" className="mk-cal-slide-x" onClick={() => removeSlide(i)} aria-label={`Quitar ${isCarousel ? "slide" : "texto"} ${i + 1}`}>
+                        ×
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              <button type="button" className="adm-link-btn mk-cal-slide-add" onClick={addSlide} disabled={form.slides.length >= 20}>
+                + Agregar {isCarousel ? "slide" : "texto"}
+              </button>
+            </div>
+            <div className="mk-cal-field">
+              <span className="adm-label">Link de Canva</span>
+              <div className="mk-cal-canva">
+                <input
+                  className="adm-input"
+                  type="url"
+                  value={form.canva_url}
+                  onChange={set("canva_url")}
+                  placeholder="Pegá acá el link del diseño (https://www.canva.com/design/…)"
+                  aria-label="Link de Canva"
+                />
+                {canvaOk && (
+                  <a className="adm-btn adm-btn-secondary adm-btn-sm" href={form.canva_url.trim()} target="_blank" rel="noopener noreferrer">
+                    Abrir
+                  </a>
+                )}
+              </div>
+            </div>
+          </fieldset>
+
           <label className="mk-cal-field">
-            <span className="adm-label">Caption</span>
-            <textarea className="adm-textarea" value={form.caption} onChange={set("caption")} />
+            <span className="adm-label">Copy (el texto que acompaña la publicación)</span>
+            <textarea className="adm-textarea mk-cal-ta-lg" value={form.caption} onChange={set("caption")} placeholder="El texto del posteo, con los saltos de línea y hashtags tal cual van" />
           </label>
           <div className="mk-cal-grid-2">
             <label className="mk-cal-field">
@@ -303,7 +384,13 @@ export default function PieceEditor({ piece, pillars = [], series = [], onClose,
                 <ul>
                   {versions.map((v) => (
                     <li key={v.id}>
-                      <strong>{NETWORK_BY_ID[v.network]?.label || "Sin red"}</strong>
+                      {onOpen ? (
+                        <button type="button" className="adm-link-btn mk-cal-version-open" onClick={() => openVersion(v)} disabled={saving}>
+                          {NETWORK_BY_ID[v.network]?.label || "Sin red"}
+                        </button>
+                      ) : (
+                        <strong>{NETWORK_BY_ID[v.network]?.label || "Sin red"}</strong>
+                      )}
                       {v.format ? ` · ${FORMAT_BY_ID[v.format]?.label || v.format}` : ""}
                       {` · ${STATUS_BY_ID[v.status]?.label || v.status}`}
                       {v.scheduled_at ? ` · ${new Date(v.scheduled_at).toLocaleDateString("es-AR", { day: "numeric", month: "short", timeZone: "America/Argentina/Buenos_Aires" })}` : " · sin fecha"}

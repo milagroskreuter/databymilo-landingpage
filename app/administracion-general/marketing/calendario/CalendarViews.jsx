@@ -2,7 +2,7 @@
 // Vistas de calendario (mes y semana), tablero por estado y lista.
 // Arrastrar usa drag & drop nativo: el id de la pieza viaja en dataTransfer.
 import { useState } from "react";
-import { STATUSES, STATUS_BY_ID, NETWORK_BY_ID } from "@/lib/marketing/constants";
+import { STATUSES, STATUS_BY_ID, NETWORK_BY_ID, NETWORKS } from "@/lib/marketing/constants";
 import { PIPELINE } from "@/lib/marketing/content";
 import {
   arDateKey, arTime, addDaysKey, weekStartKey, monthKey, shortDayLabel, WEEKDAYS,
@@ -10,6 +10,21 @@ import {
 import { pieceColor, StatusBadge, NetworkTag, formatLabel, whenText } from "./shared";
 
 const DRAG_TYPE = "text/plain";
+
+// Sigla de la red en cada chip: las versiones de una idea tienen el mismo título
+// y en el celular es la única forma de distinguir cuál es cuál.
+const NETWORK_SHORT = { instagram: "IG", linkedin: "in", threads: "TH", youtube: "YT", tiktok: "TT", newsletter: "NL", blog: "B" };
+const NETWORK_ORDER = Object.fromEntries(NETWORKS.map((n, i) => [n.id, i]));
+
+/** Mismo horario: primero la pieza original y después sus versiones, en el orden de las redes. */
+function comparePieces(a, b) {
+  return (
+    (a.scheduled_at || "").localeCompare(b.scheduled_at || "") ||
+    Number(Boolean(a.variant_of)) - Number(Boolean(b.variant_of)) ||
+    (NETWORK_ORDER[a.network] ?? 99) - (NETWORK_ORDER[b.network] ?? 99) ||
+    a.id.localeCompare(b.id)
+  );
+}
 
 function startDrag(e, piece) {
   e.dataTransfer.setData(DRAG_TYPE, piece.id);
@@ -54,9 +69,15 @@ function Chip({ piece, ctx, detailed = false }) {
       }}
       className={`mk-cal-chip${done ? " is-done" : ""}${discarded ? " is-discarded" : ""}${detailed ? " is-detailed" : ""}`}
       style={{ "--c": color }}
-      title={`${piece.title} · ${STATUS_BY_ID[piece.status]?.label || ""}`}
+      title={`${piece.title} · ${NETWORK_BY_ID[piece.network]?.label || "Sin red"} · ${STATUS_BY_ID[piece.status]?.label || ""}`}
+      aria-label={`${piece.title} · ${NETWORK_BY_ID[piece.network]?.label || "Sin red"}`}
     >
       <span className="mk-cal-chip-line">
+        {NETWORK_SHORT[piece.network] && (
+          <span className="mk-cal-chip-net" style={{ "--n": NETWORK_BY_ID[piece.network].color }}>
+            {NETWORK_SHORT[piece.network]}
+          </span>
+        )}
         {piece.scheduled_at && <span className="mk-cal-chip-time">{arTime(piece.scheduled_at)}</span>}
         <span className="mk-cal-chip-title">{piece.title}</span>
       </span>
@@ -104,7 +125,7 @@ function groupByDay(pieces) {
     const k = arDateKey(p.scheduled_at);
     (map[k] ||= []).push(p);
   }
-  for (const k in map) map[k].sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
+  for (const k in map) map[k].sort(comparePieces);
   return map;
 }
 

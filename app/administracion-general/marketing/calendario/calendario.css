@@ -127,6 +127,10 @@
 .mk-cal-chip.is-detailed { padding: 6px 8px; }
 .mk-cal-chip.is-detailed .mk-cal-chip-title { white-space: normal; }
 .mk-cal-chip-meta { font-size: 10.5px; color: var(--adm-fg-muted); }
+.mk-cal-chip-net {
+  flex-shrink: 0; align-self: center; font-size: 9px; font-weight: 800; line-height: 1;
+  letter-spacing: .02em; color: #fff; background: var(--n); border-radius: 3px; padding: 2px 3px;
+}
 
 /* ---- Semana ---- */
 .mk-cal-week {
@@ -235,6 +239,28 @@
 .mk-cal-versions-add { display: flex; gap: 6px; flex-wrap: wrap; }
 .mk-cal-versions-add:empty { display: none; }
 .mk-cal-modal .adm-select, .mk-cal-series-form .adm-select { padding: 9px 10px; }
+.mk-cal-modal-head h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mk-cal-modal-net { font-family: var(--adm-font-body); font-style: normal; font-size: 11px; }
+.mk-cal-ta-xs { min-height: 48px; }
+.mk-cal-ta-lg { min-height: 150px; }
+.mk-cal-visual {
+  border: 1px solid var(--adm-border); border-radius: 10px; padding: 12px 14px 14px; margin: 0;
+  display: flex; flex-direction: column; gap: 12px; background: #fffcf8; min-width: 0;
+}
+.mk-cal-visual legend { padding: 0 6px; margin-left: -6px; }
+.mk-cal-slides { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mk-cal-slide { display: grid; grid-template-columns: 64px minmax(0, 1fr) 28px; gap: 8px; align-items: start; }
+.mk-cal-slide-num { font-size: 11px; font-weight: 700; color: var(--adm-fg-2); padding-top: 9px; }
+.mk-cal-slide-x {
+  border: none; background: none; cursor: pointer; color: var(--adm-fg-muted);
+  font-size: 20px; line-height: 1; padding: 6px 4px; border-radius: 4px;
+}
+.mk-cal-slide-x:hover { color: #b82020; background: var(--adm-tinted); }
+.mk-cal-slide-add { align-self: flex-start; }
+.mk-cal-canva { display: flex; gap: 8px; align-items: center; }
+.mk-cal-canva .adm-input { flex: 1; min-width: 0; }
+.mk-cal-canva .adm-btn { flex-shrink: 0; text-decoration: none; }
+.mk-cal-version-open { font-weight: 700; padding: 0; }
 
 /* Estrellas de puntaje */
 .mk-cal-stars { display: inline-flex; gap: 1px; align-items: center; }
@@ -369,7 +395,10 @@
   .mk-cal-month { font-size: 10px; }
   .mk-cal-day { min-height: 64px; }
   .mk-cal-chip { padding: 2px 3px; }
-  .mk-cal-chip-line { font-size: 10px; }
+  .mk-cal-chip-line { font-size: 10px; gap: 3px; }
+  .mk-cal-chip-net { font-size: 8px; padding: 2px 2px; }
+  .mk-cal-slide { grid-template-columns: minmax(0, 1fr) 28px; }
+  .mk-cal-slide-num { grid-column: 1 / -1; padding-top: 0; }
   .mk-cal-grid-2, .mk-cal-grid-3 { grid-template-columns: minmax(0, 1fr); }
   .mk-cal-modal-back { padding: 0; }
   .mk-cal-modal { border-radius: 0; min-height: 100vh; }

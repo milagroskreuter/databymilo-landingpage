@@ -347,6 +347,7 @@ export default function CalendarioClient() {
           pillars={pillars}
           series={series}
           onClose={() => setEditing(null)}
+          onOpen={(p) => setEditing(p)}
           onSaved={onSaved}
           onDeleted={onDeleted}
         />
