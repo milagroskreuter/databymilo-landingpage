@@ -1048,40 +1048,135 @@ table.adm-table {
   .adm-dash-row-main, .adm-dash-row-3 { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Celular: la barra lateral pasa a ser una barra superior con scroll horizontal */
+/* ---- Menú en celular: barra superior fija + panel lateral ---- */
+.adm-drawer { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.adm-logo-home { text-decoration: none; color: inherit; min-width: 0; }
+.adm-menu-btn, .adm-scrim { display: none; }
+
 @media (max-width: 760px) {
-  .adm-root { flex-direction: column; }
+  .adm-root { --adm-topbar-h: 56px; flex-direction: column; }
+
   .adm-sidebar {
+    position: fixed;
+    inset: 0 0 auto 0;
     width: 100%;
-    height: auto;
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    flex-direction: row;
-    align-items: center;
+    height: var(--adm-topbar-h);
+    z-index: 40;
     border-right: none;
     border-bottom: 1px solid var(--adm-border);
     overflow: visible;
   }
-  .adm-logo { padding: 10px 12px; border-bottom: none; align-items: center; flex-shrink: 0; }
-  .adm-logo-label { display: none; }
-  .adm-nav {
-    flex-direction: row;
-    overflow-x: auto;
-    padding: 8px 4px;
-    gap: 2px;
-    scrollbar-width: none;
+  .adm-main { padding-top: var(--adm-topbar-h); }
+
+  .adm-logo {
+    height: var(--adm-topbar-h);
+    padding: 0 12px 0 6px;
+    border-bottom: none;
+    align-items: center;
+    gap: 6px;
   }
-  .adm-nav::-webkit-scrollbar { display: none; }
-  .adm-nav-section { display: none; }
-  .adm-nav a { white-space: nowrap; padding: 7px 10px; font-size: 12px; }
-  .adm-sidebar-footer { padding: 8px 12px 8px 4px; border-top: none; flex-shrink: 0; }
-  .adm-logout-btn { width: auto; padding: 6px 10px; font-size: 10px; }
+  .adm-logo-home { flex: 1; display: flex; align-items: baseline; gap: 8px; overflow: hidden; }
+  .adm-logo-brand { font-size: 18px; white-space: nowrap; }
+  .adm-logo-label { margin-top: 0; white-space: nowrap; }
+
+  .adm-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    background: none;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    color: var(--adm-primary);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .adm-menu-btn:focus-visible { outline: 2px solid var(--adm-primary); outline-offset: -2px; }
+  .adm-menu-btn span,
+  .adm-menu-btn span::before,
+  .adm-menu-btn span::after {
+    display: block;
+    width: 20px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transition: transform .2s ease, background .2s ease;
+  }
+  .adm-menu-btn span { position: relative; }
+  .adm-menu-btn span::before,
+  .adm-menu-btn span::after { content: ""; position: absolute; left: 0; }
+  .adm-menu-btn span::before { top: -6px; }
+  .adm-menu-btn span::after { top: 6px; }
+  .adm-menu-open .adm-menu-btn span { background: transparent; }
+  .adm-menu-open .adm-menu-btn span::before { transform: translateY(6px) rotate(45deg); }
+  .adm-menu-open .adm-menu-btn span::after { transform: translateY(-6px) rotate(-45deg); }
+
+  .adm-drawer {
+    position: fixed;
+    top: var(--adm-topbar-h);
+    left: 0;
+    bottom: 0;
+    width: min(300px, 86vw);
+    background: var(--adm-sidebar-bg);
+    border-right: 1px solid var(--adm-border);
+    box-shadow: 12px 0 32px rgba(26, 10, 16, .12);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateX(-102%);
+    visibility: hidden;
+    transition: transform .25s ease, visibility 0s linear .25s;
+    z-index: 41;
+  }
+  .adm-menu-open .adm-drawer {
+    transform: none;
+    visibility: visible;
+    transition: transform .25s ease;
+  }
+
+  .adm-scrim {
+    display: block;
+    position: fixed;
+    inset: var(--adm-topbar-h) 0 0 0;
+    background: rgba(26, 10, 16, .32);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .25s ease;
+    z-index: 39;
+  }
+  .adm-menu-open .adm-scrim { opacity: 1; pointer-events: auto; }
+
+  .adm-nav { flex: none; padding: 8px 12px 12px; }
+  .adm-nav-section { padding: 16px 10px 6px; }
+  .adm-nav a { padding: 12px 12px; font-size: 14.5px; gap: 12px; }
+  .adm-nav a .nav-icon { width: 18px; text-align: center; }
+  .adm-sidebar-footer { padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); }
+  .adm-logout-btn { padding: 12px; }
+
+  .adm-bell-panel {
+    top: calc(var(--adm-topbar-h) + 8px);
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+  }
+  .adm-bell-list { max-height: calc(100vh - var(--adm-topbar-h) - 140px); }
+
   .adm-header { padding: 20px 16px 14px; flex-wrap: wrap; }
   .adm-header h1 { font-size: 24px; }
   .adm-content { padding: 18px 16px; }
   .adm-dash-summary { font-size: 15px; }
   .adm-card { padding: 16px; }
+}
+
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .adm-drawer, .adm-scrim, .adm-menu-btn span,
+  .adm-menu-btn span::before, .adm-menu-btn span::after { transition: none; }
+}
+
+@media (max-width: 760px) {
+  html.adm-menu-locked, html.adm-menu-locked body { overflow: hidden; }
 }
 
 /* Ventas */

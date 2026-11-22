@@ -1,4 +1,5 @@
-﻿"use client";
+"use client";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { AdminToastProvider } from "./AdminToast";
@@ -34,6 +35,25 @@ const NAV = [
 export default function AdminLayout({ children }) {
   const pathname = usePathname();
   const router = useRouter();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  // En celular el menú es un panel que se abre con el botón ☰:
+  // se cierra solo al cambiar de página o con Escape, y mientras está
+  // abierto la página de atrás no se desplaza.
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e) => e.key === "Escape" && setMenuOpen(false);
+    document.addEventListener("keydown", onKey);
+    document.documentElement.classList.add("adm-menu-locked");
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.documentElement.classList.remove("adm-menu-locked");
+    };
+  }, [menuOpen]);
 
   async function handleLogout() {
     await fetch("/api/admin/auth", { method: "DELETE" });
@@ -53,16 +73,27 @@ export default function AdminLayout({ children }) {
 
   return (
     <AdminToastProvider>
-    <div className="adm-root">
+    <div className={`adm-root${menuOpen ? " adm-menu-open" : ""}`}>
       <aside className="adm-sidebar">
         <div className="adm-logo">
-          <div>
+          <button
+            type="button"
+            className="adm-menu-btn"
+            aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
+            aria-expanded={menuOpen}
+            aria-controls="adm-drawer"
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            <span aria-hidden="true" />
+          </button>
+          <Link href="/administracion-general" className="adm-logo-home">
             <span className="adm-logo-brand">Data by Milo</span>
             <span className="adm-logo-label">Hub de admin</span>
-          </div>
+          </Link>
           <NotificationBell />
         </div>
 
+        <div className="adm-drawer" id="adm-drawer">
         <nav className="adm-nav">
           {NAV.map((item, i) => {
             if (item.section) {
@@ -87,7 +118,14 @@ export default function AdminLayout({ children }) {
             Cerrar sesi&oacute;n
           </button>
         </div>
+        </div>
       </aside>
+
+      <div
+        className="adm-scrim"
+        aria-hidden="true"
+        onClick={() => setMenuOpen(false)}
+      />
 
       <main className="adm-main">
         {children}
