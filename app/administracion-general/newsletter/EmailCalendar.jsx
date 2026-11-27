@@ -1,7 +1,8 @@
 "use client";
 // Calendario de envíos: muestra en un mes los emails programados y los ya
 // enviados (broadcasts de Resend) y marca los domingos que todavía no tienen
-// carta, para ver de un vistazo qué días faltan cubrir.
+// carta, para ver de un vistazo qué días faltan cubrir. También suma las
+// publicaciones programadas en la página de Facebook (Meta Business Suite).
 import { useMemo, useState } from "react";
 import {
   arDateKey, arTime, addDaysKey, weekStartKey, weekdayOfKey, diffDaysKey,
@@ -39,7 +40,13 @@ function relDays(n) {
   return `en ${n} días`;
 }
 
-export default function EmailCalendar({ broadcasts, loading, onReload }) {
+/** Primera línea del texto de una publicación, para mostrarla corta. */
+function postTitle(p) {
+  const line = (p.message || "").split("\n").map((l) => l.trim()).find(Boolean);
+  return line || "(publicación sin texto)";
+}
+
+export default function EmailCalendar({ broadcasts, socialPosts = [], loading, onReload }) {
   const today = arDateKey();
   const [month, setMonth] = useState(today.slice(0, 7)); // "YYYY-MM"
 
@@ -52,9 +59,14 @@ export default function EmailCalendar({ broadcasts, loading, onReload }) {
       if (!key) continue;
       (map[key] ||= []).push({ ...b, when, kind: kindOf(b.status) });
     }
+    for (const p of socialPosts || []) {
+      const key = p.when && arDateKey(p.when);
+      if (!key) continue;
+      (map[key] ||= []).push({ ...p, id: `fb-${p.id}`, subject: postTitle(p), kind: "social" });
+    }
     for (const k in map) map[k].sort((a, c) => (a.when || "").localeCompare(c.when || ""));
     return map;
-  }, [broadcasts]);
+  }, [broadcasts, socialPosts]);
 
   // Grilla del mes: arranca el lunes de la semana del día 1 y termina el domingo
   // de la semana del último día.
@@ -83,7 +95,7 @@ export default function EmailCalendar({ broadcasts, loading, onReload }) {
   const upcoming = useMemo(
     () => Object.entries(byDay)
       .filter(([k]) => k >= today)
-      .flatMap(([k, list]) => list.filter((e) => e.kind === "scheduled").map((e) => ({ ...e, key: k })))
+      .flatMap(([k, list]) => list.filter((e) => e.kind === "scheduled" || e.kind === "social").map((e) => ({ ...e, key: k })))
       .sort((a, b) => (a.when || "").localeCompare(b.when || "")),
     [byDay, today]
   );
@@ -144,12 +156,13 @@ export default function EmailCalendar({ broadcasts, loading, onReload }) {
         )}
         <div style={{ flex: 1 }} />
         <div className="nl-cal-legend">
-          <span><i className="nl-dot is-scheduled" /> Programado</span>
+          <span><i className="nl-dot is-scheduled" /> Email programado</span>
+          <span><i className="nl-dot is-social" /> Redes (Meta)</span>
           <span><i className="nl-dot is-sent" /> Enviado</span>
           <span><i className="nl-dot is-missing" /> Domingo sin carta</span>
         </div>
         {onReload && (
-          <button type="button" className="adm-btn adm-btn-secondary adm-btn-sm" onClick={onReload} disabled={loading} title="Volver a cargar desde Resend">
+          <button type="button" className="adm-btn adm-btn-secondary adm-btn-sm" onClick={onReload} disabled={loading} title="Volver a cargar desde Resend y Meta">
             ↻
           </button>
         )}
@@ -177,13 +190,13 @@ export default function EmailCalendar({ broadcasts, loading, onReload }) {
             list.length ? "has-items" : "",
           ].filter(Boolean).join(" ");
           return (
-            <div key={k} className={cls} role="gridcell" aria-label={`${longDay(k)}${list.length ? `, ${list.length} email(s)` : ""}${missing ? ", falta carta" : ""}`}>
+            <div key={k} className={cls} role="gridcell" aria-label={`${longDay(k)}${list.length ? `, ${list.length} programado(s)` : ""}${missing ? ", falta carta" : ""}`}>
               <div className="nl-cal-num">{Number(k.slice(8))}</div>
               {list.map((e) => (
                 <div
                   key={e.id}
                   className={`nl-cal-chip is-${e.kind}`}
-                  title={`${e.subject || "(sin asunto)"} · ${e.kind === "scheduled" ? "sale" : "salió"} ${arTime(e.when) || ""} h`}
+                  title={`${e.kind === "social" ? "Redes · " : ""}${e.subject || "(sin asunto)"} · ${e.kind === "sent" ? "salió" : "sale"} ${arTime(e.when) || ""} h`}
                 >
                   <span className="nl-cal-chip-time">{arTime(e.when)}</span>
                   <span className="nl-cal-chip-text">{e.subject || "(sin asunto)"}</span>
@@ -201,18 +214,25 @@ export default function EmailCalendar({ broadcasts, loading, onReload }) {
         {loading ? (
           <div className="nl-cal-empty">Cargando…</div>
         ) : upcoming.length === 0 ? (
-          <div className="nl-cal-empty">No hay ningún email programado todavía.</div>
+          <div className="nl-cal-empty">No hay nada programado todavía.</div>
         ) : (
           <ul>
             {upcoming.map((e) => (
               <li key={e.id}>
-                <span className="nl-dot is-scheduled" />
+                <span className={`nl-dot is-${e.kind}`} />
                 <div>
                   <div className="nl-cal-up-date">
                     {longDay(e.key)} · {arTime(e.when)} h
                     <em> ({relDays(diffDaysKey(today, e.key))})</em>
                   </div>
-                  <div className="nl-cal-up-subject">{e.subject || "(sin asunto)"}</div>
+                  <div className="nl-cal-up-subject">
+                    {e.kind === "social" && <span className="nl-cal-up-tag">Redes</span>}
+                    {e.kind === "social" && e.permalink ? (
+                      <a href={e.permalink} target="_blank" rel="noopener noreferrer">{e.subject}</a>
+                    ) : (
+                      e.subject || "(sin asunto)"
+                    )}
+                  </div>
                 </div>
               </li>
             ))}
@@ -222,6 +242,7 @@ export default function EmailCalendar({ broadcasts, loading, onReload }) {
 
       <p className="nl-cal-note">
         Muestra los envíos a toda La carta del domingo. Los mails programados a una etiqueta o a personas sueltas no aparecen acá.
+        Las publicaciones de redes salen de lo programado en tu página de Facebook; cuando se publican dejan de aparecer.
       </p>
     </div>
   );
@@ -246,6 +267,7 @@ const CSS = `
 .nl-dot { display:inline-block; width:10px; height:10px; border-radius:3px; flex:none; }
 .nl-dot.is-scheduled { background:var(--adm-primary); }
 .nl-dot.is-sent { background:#c9b3bd; }
+.nl-dot.is-social { background:#3b6fd8; }
 .nl-dot.is-missing { background:#fff6e5; border:1.5px dashed #d98f00; }
 
 .nl-cal-grid { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); border:1px solid var(--adm-border); border-radius:12px; overflow:hidden; background:var(--adm-border); gap:1px; }
@@ -263,6 +285,7 @@ const CSS = `
 .nl-cal-chip { display:flex; gap:4px; align-items:baseline; font-size:11px; line-height:1.3; border-radius:6px; padding:3px 6px; min-width:0; }
 .nl-cal-chip.is-scheduled { background:var(--adm-primary); color:#fff; }
 .nl-cal-chip.is-sent { background:#f1e8ec; color:#7a5a68; }
+.nl-cal-chip.is-social { background:#e6eefc; color:#1f4590; box-shadow:inset 3px 0 0 #3b6fd8; }
 .nl-cal-chip-time { font-weight:700; flex:none; opacity:.85; }
 .nl-cal-chip-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .nl-cal-missing-tag { margin-top:auto; font-size:11px; font-weight:700; color:#8a5a00; }
@@ -274,6 +297,8 @@ const CSS = `
 .nl-cal-up-date { font-weight:700; color:var(--adm-primary); }
 .nl-cal-up-date em { font-weight:400; color:var(--adm-fg-muted); font-style:normal; }
 .nl-cal-up-subject { color:var(--adm-fg-2, #3d1a2a); }
+.nl-cal-up-tag { display:inline-block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; background:#e6eefc; color:#1f4590; border-radius:4px; padding:1px 5px; margin-right:6px; }
+.nl-cal-up-subject a { color:inherit; }
 .nl-cal-empty { font-size:13px; color:var(--adm-fg-muted); }
 .nl-cal-note { font-size:11px; color:var(--adm-fg-muted); margin:12px 2px 0; }
 
