@@ -13,6 +13,7 @@ const NAV = [
   { href: "/administracion-general/newsletter", label: "Suscriptores", icon: "✉" },
   { href: "/administracion-general/listas", label: "Listas", icon: "☰" },
   { href: "/administracion-general/newsletter/compose", label: "Escribir email", icon: "✦" },
+  { href: "/administracion-general/newsletter/calendario", label: "Calendario de envíos", icon: "▦" },
   { section: "Contenido" },
   { href: "/administracion-general/blog", label: "Blog", icon: "✎" },
   { href: "/administracion-general/recursos", label: "Recursos", icon: "⬡" },

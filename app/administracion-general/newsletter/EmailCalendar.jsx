@@ -3,7 +3,6 @@
 // enviados (broadcasts de Resend) y marca los domingos que todavía no tienen
 // carta, para ver de un vistazo qué días faltan cubrir.
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import {
   arDateKey, arTime, addDaysKey, weekStartKey, weekdayOfKey, diffDaysKey,
 } from "@/lib/marketing/content/dates";
@@ -133,9 +132,6 @@ export default function EmailCalendar({ broadcasts, loading, onReload }) {
             </>
           )}
         </div>
-        <Link href="/administracion-general/newsletter/compose" className="adm-btn adm-btn-primary adm-btn-sm">
-          ✦ Programar email
-        </Link>
       </div>
 
       {/* Navegación del mes */}
