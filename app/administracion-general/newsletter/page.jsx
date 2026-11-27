@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import ListSubscribersPanel from "../ListSubscribersPanel";
+import EmailCalendar from "./EmailCalendar";
 
 function StatCard({ label, value, sub, color }) {
   return (
@@ -41,7 +42,7 @@ function MetricPill({ label, value }) {
 }
 
 export default function NewsletterPage() {
-  // "carta" | "history" | "list:<slug>"
+  // "carta" | "calendar" | "history" | "list:<slug>"
   const [tab, setTab] = useState("carta");
   const [data, setData] = useState(null);
   const [broadcasts, setBroadcasts] = useState(null);
@@ -87,10 +88,11 @@ export default function NewsletterPage() {
   useEffect(() => {
     const l = new URLSearchParams(window.location.search).get("lista");
     if (l) setTab(l === "carta" ? "carta" : `list:${l}`);
+    if (new URLSearchParams(window.location.search).get("tab") === "calendario") setTab("calendar");
   }, []);
 
   useEffect(() => { loadContacts(); }, []);
-  useEffect(() => { if (tab === "history" && !broadcasts) loadBroadcasts(); }, [tab]);
+  useEffect(() => { if ((tab === "history" || tab === "calendar") && !broadcasts) loadBroadcasts(); }, [tab]);
 
   async function handleRemove(id, email) {
     if (!confirm(`¿Eliminar ${email} de la lista?`)) return;
@@ -221,6 +223,7 @@ export default function NewsletterPage() {
           {[
             { key: "carta", label: "La carta del domingo" },
             ...otherLists.map((l) => ({ key: `list:${l.slug}`, label: l.name })),
+            { key: "calendar", label: "Calendario de envíos" },
             { key: "history", label: "Historial de envíos" },
           ].map((t) => (
             <button
@@ -424,6 +427,11 @@ export default function NewsletterPage() {
               </table>
             )}
           </div>
+        )}
+
+        {/* TAB: Calendario de envíos */}
+        {tab === "calendar" && (
+          <EmailCalendar broadcasts={bList} loading={bLoading || !broadcasts} onReload={loadBroadcasts} />
         )}
 
         {/* TAB: Historial */}
