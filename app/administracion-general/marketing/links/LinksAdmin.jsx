@@ -22,7 +22,6 @@ export default function LinksAdmin() {
   const [msg, setMsg] = useState(null);
   const [editing, setEditing] = useState(null); // null | link (con o sin id)
   const [statsLink, setStatsLink] = useState(null);
-  const [previewKey, setPreviewKey] = useState(0);
 
   useEffect(() => {
     const h = window.location.hash.replace("#", "");
@@ -58,7 +57,6 @@ export default function LinksAdmin() {
     setEditing(null);
     flash("success", text);
     load();
-    setPreviewKey((k) => k + 1);
   };
 
   const patch = async (link, body, okText) => {
@@ -66,7 +64,6 @@ export default function LinksAdmin() {
       await api(`/${link.id}`, { method: "PATCH", body: JSON.stringify(body) });
       if (okText) flash("success", okText);
       await load();
-      setPreviewKey((k) => k + 1);
     } catch (err) {
       flash("error", err.message);
     }
@@ -81,7 +78,6 @@ export default function LinksAdmin() {
       await api(`/${link.id}`, { method: "DELETE" });
       flash("success", "Link borrado");
       load();
-      setPreviewKey((k) => k + 1);
     } catch (err) {
       flash("error", err.message);
     }
@@ -95,7 +91,6 @@ export default function LinksAdmin() {
     });
     try {
       await api("/reorder", { method: "POST", body: JSON.stringify({ ids }) });
-      setPreviewKey((k) => k + 1);
     } catch (err) {
       flash("error", err.message);
       load();
@@ -155,21 +150,20 @@ export default function LinksAdmin() {
           </div>
         )}
 
-        {tab === "bio" && (
+        {/* La pestaña de bio queda montada (oculta) para no perder cambios sin guardar al cambiar de pestaña. */}
+        <div hidden={tab !== "bio"}>
           <BioTab
             links={links}
-            previewKey={previewKey}
             onEdit={setEditing}
             onPatch={patch}
             onReorder={reorder}
             onRemove={remove}
             onSavedSettings={() => {
               flash("success", "Página de bio guardada ✓");
-              setPreviewKey((k) => k + 1);
             }}
             onError={(t) => flash("error", t)}
           />
-        )}
+        </div>
         {tab === "links" && (
           <LinksTab
             links={links}

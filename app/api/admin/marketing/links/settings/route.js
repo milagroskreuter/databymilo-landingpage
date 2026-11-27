@@ -1,10 +1,12 @@
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { revalidateLinks, DEFAULT_PAGE } from "@/lib/marketing/links/data";
 import { jsonError } from "@/lib/marketing/links/server";
+import { BIO_SOCIAL_IDS } from "@/lib/marketing/links/shared";
+import { normalizeTheme } from "@/lib/marketing/links/theme";
 
 export const dynamic = "force-dynamic";
 
-const SOCIAL_KEYS = ["instagram", "linkedin", "threads", "youtube", "tiktok"];
+const EMAIL_RE = /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i;
 const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 function safeUrl(v) {
@@ -27,7 +29,9 @@ export async function GET() {
       .eq("key", "page")
       .maybeSingle();
     if (error) throw new Error(error.message);
-    return Response.json({ page: { ...DEFAULT_PAGE, ...(data?.value || {}) }, updated_at: data?.updated_at ?? null });
+    const page = { ...DEFAULT_PAGE, ...(data?.value || {}) };
+    page.theme = normalizeTheme(page.theme);
+    return Response.json({ page, updated_at: data?.updated_at ?? null });
   } catch (err) {
     return jsonError(err);
   }
@@ -37,7 +41,12 @@ export async function PUT(request) {
   try {
     const body = await request.json().catch(() => ({}));
     const socials = {};
-    for (const k of SOCIAL_KEYS) {
+    for (const k of BIO_SOCIAL_IDS) {
+      if (k === "email") {
+        const e = str(body.socials?.email, 200).replace(/^mailto:/i, "");
+        if (EMAIL_RE.test(e)) socials.email = e;
+        continue;
+      }
       const u = safeUrl(body.socials?.[k]);
       if (u) socials[k] = u;
     }
@@ -48,6 +57,7 @@ export async function PUT(request) {
       photo_url: safeUrl(body.photo_url),
       socials,
       footer: str(body.footer, 120),
+      theme: normalizeTheme(body.theme),
     };
     const { error } = await getSupabaseAdmin()
       .from("mk_links_settings")

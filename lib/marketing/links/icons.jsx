@@ -1,4 +1,4 @@
-import { SiInstagram, SiYoutube, SiThreads, SiTiktok } from "react-icons/si";
+import { SiInstagram, SiYoutube, SiThreads, SiTiktok, SiX, SiFacebook, SiPinterest, SiSpotify, SiSubstack, SiWhatsapp } from "react-icons/si";
 import { FaLinkedin } from "react-icons/fa";
 import {
   FiMail,
@@ -11,6 +11,7 @@ import {
   FiStar,
   FiHeart,
   FiLink,
+  FiGlobe,
 } from "react-icons/fi";
 
 const MAP = {
@@ -29,6 +30,14 @@ const MAP = {
   star: FiStar,
   heart: FiHeart,
   link: FiLink,
+  x: SiX,
+  facebook: SiFacebook,
+  pinterest: SiPinterest,
+  spotify: SiSpotify,
+  substack: SiSubstack,
+  whatsapp: SiWhatsapp,
+  email: FiMail,
+  website: FiGlobe,
 };
 
 export function LinkIcon({ id, size = 18 }) {

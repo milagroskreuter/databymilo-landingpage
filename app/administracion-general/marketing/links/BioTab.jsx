@@ -1,240 +1,190 @@
 "use client";
-import { useEffect, useState } from "react";
-import { api, copyText, fmt } from "./util";
+import { useCallback, useEffect, useRef, useState } from "react";
+import BioView from "@/app/links/BioView";
+import { LINKS_FONT_VARS } from "@/lib/marketing/links/fonts";
+import { normalizeTheme } from "@/lib/marketing/links/theme";
+import { api } from "./util";
+import ButtonsPanel from "./bio/ButtonsPanel";
+import DesignPanel from "./bio/DesignPanel";
+import { ProfilePanel, SocialsPanel } from "./bio/panels";
+import "@/app/links/links.css";
+import "./bio/bio-editor.css";
 
-const SOCIALS = [
-  { id: "instagram", label: "Instagram" },
-  { id: "linkedin", label: "LinkedIn" },
-  { id: "threads", label: "Threads" },
-  { id: "youtube", label: "YouTube" },
-  { id: "tiktok", label: "TikTok" },
+const SECTIONS = [
+  { id: "buttons", label: "Botones", icon: "☰" },
+  { id: "profile", label: "Perfil", icon: "◉" },
+  { id: "design", label: "Diseño", icon: "✦" },
+  { id: "socials", label: "Redes", icon: "@" },
 ];
 
-export default function BioTab({ links, previewKey, onEdit, onPatch, onReorder, onRemove, onSavedSettings, onError }) {
+const withTheme = (p) => ({ ...p, theme: normalizeTheme(p?.theme) });
+
+export default function BioTab({ links, onEdit, onPatch, onReorder, onRemove, onSavedSettings, onError }) {
   const [page, setPage] = useState(null);
+  const [saved, setSaved] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [dragId, setDragId] = useState(null);
-  const [copied, setCopied] = useState("");
+  const [section, setSection] = useState("buttons");
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+  const saveRef = useRef(null);
 
   useEffect(() => {
     api("/settings")
-      .then((d) => setPage(d.page))
+      .then((d) => {
+        const p = withTheme(d.page);
+        setPage(p);
+        setSaved(p);
+      })
       .catch((err) => onError(err.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const bio = (links ?? []).filter((l) => l.in_bio).sort((a, b) => a.bio_order - b.bio_order);
-
-  const move = (idx, dir) => {
-    const ids = bio.map((l) => l.id);
-    const j = idx + dir;
-    if (j < 0 || j >= ids.length) return;
-    [ids[idx], ids[j]] = [ids[j], ids[idx]];
-    onReorder(ids);
-  };
-
-  const onDrop = (targetId) => {
-    if (!dragId || dragId === targetId) return;
-    const ids = bio.map((l) => l.id).filter((id) => id !== dragId);
-    ids.splice(ids.indexOf(targetId), 0, dragId);
-    setDragId(null);
-    onReorder(ids);
-  };
+  const dirty = !!page && !!saved && JSON.stringify(page) !== JSON.stringify(saved);
 
   const set = (k, v) => setPage((p) => ({ ...p, [k]: v }));
+  const setT = (group, patch) =>
+    setPage((p) => ({ ...p, theme: { ...p.theme, preset: "", [group]: { ...p.theme[group], ...patch } } }));
+  const applyPreset = (preset) =>
+    setPage((p) => ({
+      ...p,
+      // La imagen de fondo que hayas subido se guarda por si volvés a "Imagen".
+      theme: { ...normalizeTheme(preset.theme), bg: { ...preset.theme.bg, image: p.theme.bg.image } },
+    }));
 
-  async function save(e) {
-    e.preventDefault();
+  const save = useCallback(async () => {
+    if (!page || saving) return;
     setSaving(true);
     try {
       const d = await api("/settings", { method: "PUT", body: JSON.stringify(page) });
-      setPage(d.page);
+      const p = withTheme(d.page);
+      setPage(p);
+      setSaved(p);
+      setJustSaved(true);
+      setTimeout(() => setJustSaved(false), 2200);
       onSavedSettings();
     } catch (err) {
       onError(err.message);
     }
     setSaving(false);
-  }
+  }, [page, saving, onSavedSettings, onError]);
+  saveRef.current = save;
 
-  const copy = async (text, key) => {
-    await copyText(text);
-    setCopied(key);
-    setTimeout(() => setCopied((c) => (c === key ? "" : c)), 1800);
-  };
+  // Ctrl/Cmd + S guarda; avisar antes de cerrar con cambios sin guardar.
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveRef.current?.();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const bio = (links ?? []).filter((l) => l.in_bio).sort((a, b) => a.bio_order - b.bio_order);
+  const previewLinks = bio.filter((l) => l.active);
+  const newButton = () => onEdit({ in_bio: true, dest_type: "url", add_utm: true, active: true });
 
   return (
-    <div className="mk-links-a-bio">
-      <div className="mk-links-a-bio-main">
-        <div className="adm-alert adm-alert-info" style={{ lineHeight: 1.6 }}>
-          Poné en cada red su link con la red al final, así cada click queda atribuido:
-          <div className="mk-links-a-biourls">
-            {["instagram", "linkedin", "threads", "youtube"].map((n) => {
-              const u = `databymilo.me/links?from=${n}`;
-              return (
-                <button key={n} type="button" className="mk-links-a-chip" onClick={() => copy(`https://${u}`, n)}>
-                  {copied === n ? "Copiado ✓" : u}
+    <div className={`mk-bio ${LINKS_FONT_VARS}`}>
+      <div className="mk-bio-editor">
+        <nav className="mk-bio-nav" role="tablist" aria-label="Secciones del editor">
+          {SECTIONS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              role="tab"
+              aria-selected={section === s.id}
+              className={`mk-bio-nav-btn${section === s.id ? " is-on" : ""}`}
+              onClick={() => setSection(s.id)}
+            >
+              <span className="mk-bio-nav-ico" aria-hidden="true">
+                {s.icon}
+              </span>
+              {s.label}
+              {s.id === "buttons" && links ? <span className="mk-bio-count">{bio.length}</span> : null}
+            </button>
+          ))}
+        </nav>
+
+        {section === "buttons" ? (
+          <ButtonsPanel
+            links={links}
+            bio={bio}
+            onNew={newButton}
+            onEdit={onEdit}
+            onPatch={onPatch}
+            onReorder={onReorder}
+            onRemove={onRemove}
+          />
+        ) : !page ? (
+          <div className="adm-skel" style={{ height: 320 }} />
+        ) : section === "profile" ? (
+          <ProfilePanel page={page} set={set} theme={page.theme} setT={setT} onError={onError} />
+        ) : section === "design" ? (
+          <DesignPanel page={page} links={previewLinks} theme={page.theme} setT={setT} applyPreset={applyPreset} onError={onError} />
+        ) : (
+          <SocialsPanel page={page} set={set} theme={page.theme} setT={setT} />
+        )}
+
+        {page ? (
+          <div className={`mk-bio-savebar${dirty ? " is-dirty" : ""}`} role="region" aria-label="Guardar cambios">
+            <span className="mk-bio-savebar-msg">
+              {dirty ? (
+                <>
+                  <i className="mk-bio-dot-live" aria-hidden="true" /> Tenés cambios sin guardar
+                </>
+              ) : justSaved ? (
+                "Guardado ✓ Ya está en databymilo.me/links"
+              ) : (
+                "Todo guardado. Los cambios se ven en la vista previa antes de guardar."
+              )}
+            </span>
+            {dirty ? (
+              <span className="mk-bio-savebar-actions">
+                <button type="button" className="adm-btn adm-btn-secondary adm-btn-sm" onClick={() => setPage(saved)} disabled={saving}>
+                  Descartar
                 </button>
-              );
-            })}
+                <button type="button" className="adm-btn adm-btn-primary adm-btn-sm" onClick={save} disabled={saving} title="Ctrl + S">
+                  {saving ? "Guardando…" : "Guardar cambios"}
+                </button>
+              </span>
+            ) : null}
           </div>
-        </div>
-
-        <section className="adm-card">
-          <div className="mk-links-a-card-head">
-            <div className="adm-section-title" style={{ margin: 0 }}>
-              Botones
-            </div>
-            <span className="mk-links-a-muted">Arrastrá para ordenar · clicks de los últimos 30 días</span>
-          </div>
-          {links == null ? (
-            <div className="adm-skel" style={{ height: 120 }} />
-          ) : bio.length === 0 ? (
-            <div className="adm-empty">
-              <p>Todavía no hay botones. Creá el primero con “+ Nuevo botón”.</p>
-            </div>
-          ) : (
-            <ul className="mk-links-a-sortable">
-              {bio.map((l, i) => (
-                <li
-                  key={l.id}
-                  draggable
-                  onDragStart={() => setDragId(l.id)}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={() => onDrop(l.id)}
-                  onDragEnd={() => setDragId(null)}
-                  className={`mk-links-a-sort-item${dragId === l.id ? " is-dragging" : ""}${l.active ? "" : " is-off"}`}
-                >
-                  <span className="mk-links-a-grip" aria-hidden="true">
-                    ⋮⋮
-                  </span>
-                  <div className="mk-links-a-sort-main">
-                    <div className="mk-links-a-sort-title">
-                      {l.featured && <span className="mk-links-a-star">✦</span>} {l.title}
-                    </div>
-                    <div className="mk-links-a-muted">
-                      /go/{l.slug} · {fmt(l.clicks_30d)} clicks
-                      {!l.active && " · oculto"}
-                    </div>
-                  </div>
-                  <div className="mk-links-a-sort-actions">
-                    <button type="button" className="adm-btn adm-btn-sm adm-btn-secondary" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Subir">
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      className="adm-btn adm-btn-sm adm-btn-secondary"
-                      onClick={() => move(i, 1)}
-                      disabled={i === bio.length - 1}
-                      aria-label="Bajar"
-                    >
-                      ↓
-                    </button>
-                    <button
-                      type="button"
-                      className="adm-btn adm-btn-sm adm-btn-secondary"
-                      onClick={() => onPatch(l, { featured: !l.featured })}
-                      title={l.featured ? "Quitar destacado" : "Destacar"}
-                    >
-                      {l.featured ? "★" : "☆"}
-                    </button>
-                    <button
-                      type="button"
-                      className="adm-btn adm-btn-sm adm-btn-secondary"
-                      onClick={() => onPatch(l, { active: !l.active })}
-                    >
-                      {l.active ? "Ocultar" : "Mostrar"}
-                    </button>
-                    <button type="button" className="adm-btn adm-btn-sm adm-btn-secondary" onClick={() => onEdit(l)}>
-                      Editar
-                    </button>
-                    <button type="button" className="adm-btn adm-btn-sm adm-btn-secondary" onClick={() => onPatch(l, { in_bio: false }, "Botón sacado de /links (el link corto sigue andando)")}>
-                      Sacar
-                    </button>
-                    <button type="button" className="adm-btn adm-btn-sm adm-btn-danger" onClick={() => onRemove(l)} aria-label="Borrar">
-                      ✕
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <form className="adm-card" onSubmit={save}>
-          <div className="adm-section-title" style={{ marginTop: 0 }}>
-            Perfil
-          </div>
-          {!page ? (
-            <div className="adm-skel" style={{ height: 160 }} />
-          ) : (
-            <>
-              <div className="mk-links-a-grid2">
-                <div>
-                  <label className="adm-label">Nombre</label>
-                  <input className="adm-input" maxLength={60} value={page.name || ""} onChange={(e) => set("name", e.target.value)} />
-                </div>
-                <div>
-                  <label className="adm-label">Usuario</label>
-                  <input className="adm-input" maxLength={60} value={page.handle || ""} onChange={(e) => set("handle", e.target.value)} />
-                </div>
-              </div>
-              <label className="adm-label">Bio corta</label>
-              <textarea className="adm-textarea" rows={3} maxLength={300} value={page.bio || ""} onChange={(e) => set("bio", e.target.value)} />
-              <label className="adm-label">Foto (URL o ruta del sitio)</label>
-              <input
-                className="adm-input"
-                maxLength={500}
-                placeholder="/milo-foto.webp"
-                value={page.photo_url || ""}
-                onChange={(e) => set("photo_url", e.target.value)}
-              />
-              <div className="adm-mini-label" style={{ margin: "6px 0 8px" }}>
-                Íconos de redes (abajo de los botones)
-              </div>
-              <div className="mk-links-a-grid2">
-                {SOCIALS.map((s) => (
-                  <div key={s.id}>
-                    <label className="adm-label">{s.label}</label>
-                    <input
-                      className="adm-input"
-                      placeholder="https://…"
-                      value={page.socials?.[s.id] || ""}
-                      onChange={(e) => set("socials", { ...(page.socials || {}), [s.id]: e.target.value })}
-                    />
-                  </div>
-                ))}
-              </div>
-              <label className="adm-label">Texto al pie (opcional)</label>
-              <input className="adm-input" maxLength={120} value={page.footer || ""} onChange={(e) => set("footer", e.target.value)} />
-              <button type="submit" className="adm-btn adm-btn-primary" disabled={saving}>
-                {saving ? "Guardando…" : "Guardar perfil"}
-              </button>
-            </>
-          )}
-        </form>
+        ) : null}
       </div>
 
-      <aside className="mk-links-a-phone-wrap">
-        <div className="adm-mini-label" style={{ marginBottom: 8 }}>
-          Maqueta en celular
+      <aside className={`mk-bio-preview${previewOpen ? " is-open" : ""}`} aria-label="Vista previa">
+        <div className="mk-bio-preview-head">
+          <span>
+            Vista previa en vivo {dirty ? <em className="mk-bio-pill is-feat">sin guardar</em> : null}
+          </span>
+          <button type="button" className="mk-bio-preview-close" onClick={() => setPreviewOpen(false)} aria-label="Cerrar vista previa">
+            ✕
+          </button>
         </div>
-        <div className="mk-links-a-phone">
-          <div className="mk-links-a-mock">
-            {page?.photo_url ? <img src={page.photo_url} alt="" /> : null}
-            <strong>{page?.name}</strong>
-            <span>{page?.handle}</span>
-            <p>{page?.bio}</p>
-            {bio.filter((l) => l.active).map((l) => (
-              <div key={l.id} className={`mk-links-a-mock-btn${l.featured ? " is-featured" : ""}`}>
-                {l.title}
-              </div>
-            ))}
+        <div className="mk-bio-phone">
+          <div className="mk-bio-phone-screen">
+            {page ? <BioView as="div" preview page={page} links={previewLinks} /> : <div className="adm-skel" style={{ height: "100%" }} />}
           </div>
         </div>
-        <p className="mk-links-a-muted" style={{ marginTop: 8 }}>
-          Maqueta simple de la página. Para verla de verdad, usá “Ver /links”.
-        </p>
+        <a className="mk-bio-preview-open" href="/links?preview=1" target="_blank" rel="noopener noreferrer">
+          Abrir la página real ↗ <small>(muestra lo guardado)</small>
+        </a>
       </aside>
+
+      <button type="button" className="mk-bio-preview-fab" onClick={() => setPreviewOpen(true)}>
+        👁 Vista previa
+      </button>
     </div>
   );
 }

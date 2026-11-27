@@ -1,6 +1,6 @@
 import { getBioPage, DEFAULT_PAGE } from "@/lib/marketing/links/data";
-import { LinkIcon } from "@/lib/marketing/links/icons";
 import BioTracker from "./BioTracker";
+import BioView from "./BioView";
 import "./links.css";
 
 // Página de links de la bio (reemplaza Linktree). Se administra en
@@ -19,14 +19,6 @@ export const metadata = {
     url: "https://databymilo.me/links",
     images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Data by Milo" }],
   },
-};
-
-const SOCIAL_LABELS = {
-  instagram: "Instagram",
-  linkedin: "LinkedIn",
-  threads: "Threads",
-  youtube: "YouTube",
-  tiktok: "TikTok",
 };
 
 // La barra superior, la franja del newsletter y el popup del sitio no tienen
@@ -49,80 +41,16 @@ async function loadPage() {
 
 export default async function LinksPage() {
   const { page, links } = await loadPage();
-  const socials = Object.entries(page.socials || {}).filter(([k, v]) => SOCIAL_LABELS[k] && v);
-
   return (
-    <main className="mk-links-page">
-      <style dangerouslySetInnerHTML={{ __html: HIDE_SITE_CHROME }} />
-      <div className="mk-links-col">
-        <header className="mk-links-head">
-          {page.photo_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              className="mk-links-photo"
-              src={page.photo_url}
-              alt={page.name || "Milo"}
-              width={112}
-              height={112}
-              fetchPriority="high"
-            />
-          ) : null}
-          <h1 className="mk-links-name">{page.name}</h1>
-          {page.handle ? <p className="mk-links-handle">{page.handle}</p> : null}
-          {page.bio ? <p className="mk-links-bio">{page.bio}</p> : null}
-        </header>
-
-        <nav className="mk-links-list" aria-label="Links">
-          {links.length === 0 ? (
-            <a className="mk-links-btn" href="/">
-              <span className="mk-links-btn-text">Ir a databymilo.me</span>
-              <span className="mk-links-btn-arrow" aria-hidden="true">→</span>
-            </a>
-          ) : (
-            links.map((l) => (
-              <a
-                key={l.id}
-                href={`/go/${l.slug}?via=bio`}
-                data-mk-bio=""
-                className={`mk-links-btn${l.featured ? " is-featured" : ""}`}
-              >
-                {l.icon ? (
-                  <span className="mk-links-btn-icon">
-                    <LinkIcon id={l.icon} />
-                  </span>
-                ) : null}
-                <span className="mk-links-btn-text">{l.title}</span>
-                <span className="mk-links-btn-arrow" aria-hidden="true">
-                  {l.featured ? "✦" : "→"}
-                </span>
-              </a>
-            ))
-          )}
-        </nav>
-
-        {socials.length > 0 && (
-          <div className="mk-links-socials">
-            {socials.map(([k, href]) => (
-              <a
-                key={k}
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={SOCIAL_LABELS[k]}
-                className="mk-links-social"
-              >
-                <LinkIcon id={k} size={18} />
-              </a>
-            ))}
-          </div>
-        )}
-
-        <footer className="mk-links-foot">
-          {page.footer ? <p>{page.footer}</p> : null}
-          <a href="/">databymilo.me</a>
-        </footer>
-      </div>
+    <>
+      <style
+        dangerouslySetInnerHTML={{
+          // El color del fondo también en el body, para que no aparezca crema al estirar la página.
+          __html: `${HIDE_SITE_CHROME}body:has(.mk-links-page){background:${page.theme?.bg?.color || "#fdf5ec"}}`,
+        }}
+      />
+      <BioView page={page} links={links} />
       <BioTracker />
-    </main>
+    </>
   );
 }
