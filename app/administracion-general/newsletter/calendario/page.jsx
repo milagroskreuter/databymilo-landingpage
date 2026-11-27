@@ -8,6 +8,7 @@ export default function CalendarioEnviosPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [meta, setMeta] = useState(null); // { connected, page, posts, error }
+  const [extra, setExtra] = useState({ corpo: [], skips: [], skipsAvailable: true }); // Edición Corpo + días "no mando"
 
   async function loadEmails() {
     try {
@@ -31,11 +32,41 @@ export default function CalendarioEnviosPage() {
     }
   }
 
+  async function loadExtra() {
+    try {
+      const res = await fetch("/api/admin/newsletter/calendar");
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || "No se pudo traer Edición Corpo");
+      setExtra({ corpo: d.corpo || [], skips: d.skips || [], skipsAvailable: d.skipsAvailable !== false });
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
   async function load() {
     setLoading(true);
     setError(null);
-    await Promise.all([loadEmails(), loadMeta()]);
+    await Promise.all([loadEmails(), loadMeta(), loadExtra()]);
     setLoading(false);
+  }
+
+  // Marca o desmarca un día como "no mando" (se ve al instante y se guarda en Supabase)
+  async function toggleSkip(day, list, skip) {
+    const prev = extra.skips;
+    const next = skip
+      ? [...prev.filter((s) => !(s.day === day && s.list === list)), { day, list }]
+      : prev.filter((s) => !(s.day === day && s.list === list));
+    setExtra((x) => ({ ...x, skips: next }));
+    const res = await fetch("/api/admin/newsletter/calendar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ day, list, skip }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setExtra((x) => ({ ...x, skips: prev }));
+      const d = await res?.json().catch(() => ({}));
+      alert(d?.error || "No se pudo guardar. Probá de nuevo.");
+    }
   }
 
   useEffect(() => { load(); }, []);
@@ -56,7 +87,16 @@ export default function CalendarioEnviosPage() {
             <button className="adm-btn adm-btn-secondary adm-btn-sm" onClick={load} style={{ marginLeft: 8 }}>Reintentar</button>
           </div>
         ) : (
-          <EmailCalendar broadcasts={broadcasts || []} socialPosts={meta?.posts || []} loading={loading} onReload={load} />
+          <EmailCalendar
+            broadcasts={broadcasts || []}
+            corpo={extra.corpo}
+            socialPosts={meta?.posts || []}
+            skips={extra.skips}
+            skipsAvailable={extra.skipsAvailable}
+            loading={loading}
+            onReload={load}
+            onToggleSkip={toggleSkip}
+          />
         )}
       </div>
     </>
