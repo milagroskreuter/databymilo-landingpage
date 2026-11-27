@@ -5,16 +5,17 @@ export const dynamic = "force-dynamic";
 const LISTS = new Set(["carta", "corpo"]);
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-// El aviso de Edición Corpo lo manda el cron /api/cron/corpo-notify, que corre
-// una vez por día a las 12:00 UTC (9:00 en Argentina, ver vercel.json). Una nota
-// programada para después de esa hora recién se avisa al día siguiente.
-const CRON_UTC_HOUR = 12;
+// El aviso de Edición Corpo lo manda /api/cron/corpo-notify, que Supabase
+// (pg_cron) llama cada hora al minuto 1. El mail sale en la primera de esas
+// vueltas después de que se publica la nota.
+const CRON_MINUTE = 1;
 
 function corpoMailAt(publishAt) {
   const t = new Date(publishAt);
   if (Number.isNaN(t.getTime())) return null;
-  const run = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate(), CRON_UTC_HOUR));
-  if (t > run) run.setUTCDate(run.getUTCDate() + 1);
+  const run = new Date(t);
+  run.setUTCMinutes(CRON_MINUTE, 0, 0);
+  if (run < t) run.setUTCHours(run.getUTCHours() + 1);
   return run.toISOString();
 }
 

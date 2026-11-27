@@ -323,8 +323,8 @@ export default function EmailCalendar({
 
       <p className="nl-cal-note">
         Carta: envíos a toda la lista desde “Escribir email” (los mails a una etiqueta o a personas sueltas no aparecen).
-        Corpo: sale sola cuando se publica una nota del blog; el aviso lo manda un proceso automático todos los días a las 9:00,
-        así que una nota programada para después de las 9 se avisa al día siguiente.
+        Corpo: sale sola cuando se publica una nota del blog; un proceso automático revisa cada hora (al minuto 1),
+        así que el mail llega como mucho una hora después de la hora de la nota.
         Redes: lo programado en tu página de Facebook; cuando se publica deja de aparecer.
       </p>
     </div>
@@ -367,8 +367,9 @@ function DayPanel({ day, today, items, lateCorpo = [], isSkipped, busy, canSkip,
 
       {lateCorpo.map((c) => (
         <div key={c.id} className="nl-cal-late">
-          ⚠ La nota “{c.subject}” se publica este día a las {arTime(c.publish_at)} h, pero el aviso de Edición Corpo sale a las 9:00,
-          así que llega el {longDay(arDateKey(c.when))}. Para que salga este día, programala antes de las 9:00.
+          ⚠ La nota “{c.subject}” se publica este día a las {arTime(c.publish_at)} h, pero el aviso de Edición Corpo sale
+          con la revisión de cada hora, así que llega el {longDay(arDateKey(c.when))} a las {arTime(c.when)} h.
+          Para que salga este día, programala un poco más temprano.
         </div>
       ))}
 
