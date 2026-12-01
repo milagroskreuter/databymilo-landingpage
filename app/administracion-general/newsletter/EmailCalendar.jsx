@@ -3,12 +3,14 @@
 // La carta del domingo (broadcasts de Resend) y de Edición Corpo (avisos de
 // notas del blog), más las publicaciones programadas en la página de Facebook
 // (Meta Business Suite). Marca los domingos sin carta y los martes sin corpo,
-// salvo los días que Milo marcó como "no mando".
+// salvo los días que Milo marcó como "no mando". También muestra lo que Milo
+// carga a mano (eventos, otras redes, lanzamientos, colaboraciones, etc.).
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  arDateKey, arTime, addDaysKey, weekStartKey, weekdayOfKey, diffDaysKey,
+  arDateKey, arTime, arToISO, arDayStartISO, addDaysKey, weekStartKey, weekdayOfKey, diffDaysKey,
 } from "@/lib/marketing/content/dates";
+import { CATEGORIES, CATEGORY_KEYS, entryTitle } from "@/lib/calendar-entries";
 
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const MONTHS = [
@@ -24,6 +26,15 @@ const LISTS = {
   corpo: { label: "Edición Corpo", short: "Corpo", weekday: 2, dayName: "martes", dayPlural: "martes" },
 };
 const SOURCE_LABEL = { carta: "Carta", corpo: "Corpo", social: "Redes" };
+const sourceLabel = (e) => (e.list === "manual" ? CATEGORIES[e.cat]?.label : SOURCE_LABEL[e.list]);
+/** Hora a mostrar; lo cargado a mano sin hora es "todo el día". */
+const timeText = (e) => (e.allDay ? "todo el día" : `${arTime(e.when)} h`);
+/** Color de la categoría para pintar chips y puntos de lo cargado a mano. */
+const catStyle = (e, solid) => {
+  const c = e.list === "manual" && CATEGORIES[e.cat];
+  if (!c) return undefined;
+  return solid ? { background: c.color } : { background: c.tint, color: c.color, boxShadow: `inset 3px 0 0 ${c.color}`, "--chip": c.color };
+};
 
 /** Fecha que importa de cada broadcast: cuándo sale o cuándo salió. */
 function broadcastWhen(b) {
@@ -64,19 +75,23 @@ function nextWeekdays(today, weekday, count) {
 }
 
 function ItemSubject({ e }) {
-  if (e.list === "social" && e.permalink) {
-    return <a href={e.permalink} target="_blank" rel="noopener noreferrer">{e.subject}</a>;
+  const href = e.list === "social" ? e.permalink : e.list === "manual" ? e.fields?.link : null;
+  if (href) {
+    return <a href={href} target="_blank" rel="noopener noreferrer">{e.subject}</a>;
   }
   return <>{e.subject || "(sin asunto)"}</>;
 }
 
 export default function EmailCalendar({
   broadcasts, corpo = [], socialPosts = [], skips = [], skipsAvailable = true, loading, onReload, onToggleSkip,
+  entries = [], entriesAvailable = true, onSaveEntry, onDeleteEntry,
 }) {
   const today = arDateKey();
   const [month, setMonth] = useState(today.slice(0, 7)); // "YYYY-MM"
   const [selected, setSelected] = useState(null); // día abierto en el panel
   const [busy, setBusy] = useState(null); // "día|lista" mientras se guarda
+  const [editing, setEditing] = useState(null); // lo cargado a mano que se está creando/editando
+  const canAdd = Boolean(onSaveEntry) && entriesAvailable;
 
   const skipSet = useMemo(() => new Set(skips.map((s) => `${s.day}|${s.list}`)), [skips]);
   const isSkipped = (day, list) => skipSet.has(`${day}|${list}`);
@@ -94,9 +109,16 @@ export default function EmailCalendar({
     }
     for (const c of corpo) add({ ...c, list: "corpo", kind: c.status === "scheduled" ? "scheduled" : "sent" });
     for (const p of socialPosts || []) add({ ...p, id: `fb-${p.id}`, list: "social", subject: postTitle(p), kind: "social" });
+    for (const en of entries) {
+      add({
+        id: en.id, entry: en, list: "manual", cat: en.category, kind: "manual", fields: en.fields || {},
+        subject: entryTitle(en), allDay: !en.time,
+        when: en.time ? arToISO(en.day, en.time) : arDayStartISO(en.day),
+      });
+    }
     for (const k in map) map[k].sort((a, c) => (a.when || "").localeCompare(c.when || ""));
     return map;
-  }, [broadcasts, corpo, socialPosts]);
+  }, [broadcasts, corpo, socialPosts, entries]);
 
   const hasScheduled = (day, list) => (byDay[day] || []).some((e) => e.list === list && e.kind === "scheduled");
 
@@ -134,6 +156,10 @@ export default function EmailCalendar({
   function shiftMonth(delta) {
     const [y, m] = month.split("-").map(Number);
     setMonth(new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7));
+  }
+
+  function openNew(day) {
+    setEditing({ category: null, day: day || (selected && selected >= today ? selected : today), time: "", fields: {} });
   }
 
   function goTo(day) {
@@ -219,6 +245,9 @@ export default function EmailCalendar({
           <span><i className="nl-dot is-carta" /> Carta</span>
           <span><i className="nl-dot is-corpo" /> Corpo</span>
           <span><i className="nl-dot is-social" /> Redes (Meta)</span>
+          {CATEGORY_KEYS.map((c) => (
+            <span key={c}><i className="nl-dot" style={{ background: CATEGORIES[c].color }} /> {CATEGORIES[c].label}</span>
+          ))}
           <span><i className="nl-dot is-sent" /> Ya salió</span>
           <span><i className="nl-dot is-missing" /> Falta</span>
           <span><i className="nl-dot is-skip" /> No mando</span>
@@ -226,7 +255,34 @@ export default function EmailCalendar({
         {onReload && (
           <button type="button" className="adm-btn adm-btn-secondary adm-btn-sm" onClick={onReload} disabled={loading} title="Volver a cargar">↻</button>
         )}
+        {canAdd && (
+          <button type="button" className="adm-btn adm-btn-primary adm-btn-sm" onClick={() => openNew()}>+ Agregar</button>
+        )}
       </div>
+
+      {!entriesAvailable && (
+        <div className="adm-alert adm-alert-error" style={{ marginBottom: 16 }}>
+          Para cargar cosas a mano falta crear la tabla <code>newsletter_calendar_entries</code> en Supabase.
+        </div>
+      )}
+
+      {editing && (
+        <EntryForm
+          key={editing.id || "new"}
+          initial={editing}
+          onCancel={() => setEditing(null)}
+          onSave={async (en) => {
+            const err = await onSaveEntry(en);
+            if (!err) { setEditing(null); goTo(en.day); }
+            return err;
+          }}
+          onDelete={editing.id && onDeleteEntry ? async () => {
+            const err = await onDeleteEntry(editing.id);
+            if (!err) setEditing(null);
+            return err;
+          } : null}
+        />
+      )}
 
       {/* Grilla */}
       <div className="nl-cal-grid" aria-label={`Envíos de ${monthLabel}`}>
@@ -262,9 +318,10 @@ export default function EmailCalendar({
                 <span
                   key={e.id}
                   className={`nl-cal-chip is-${e.list} is-${e.kind}`}
-                  title={`${SOURCE_LABEL[e.list]}: ${e.subject || "(sin asunto)"} · ${e.kind === "sent" ? "salió" : "sale"} ${arTime(e.when) || ""} h`}
+                  style={catStyle(e)}
+                  title={`${sourceLabel(e)}: ${e.subject || "(sin asunto)"} · ${e.list === "manual" ? "" : e.kind === "sent" ? "salió " : "sale "}${timeText(e)}`}
                 >
-                  <span className="nl-cal-chip-time">{arTime(e.when)}</span>
+                  {!e.allDay && <span className="nl-cal-chip-time">{arTime(e.when)}</span>}
                   <span className="nl-cal-chip-text">{e.subject || "(sin asunto)"}</span>
                 </span>
               ))}
@@ -290,6 +347,8 @@ export default function EmailCalendar({
           canSkip={canSkip}
           onToggleSkip={toggleSkip}
           onClose={() => setSelected(null)}
+          onAdd={canAdd && selected >= today ? () => openNew(selected) : null}
+          onEdit={canAdd ? (en) => setEditing({ ...en, time: en.time || "" }) : null}
         />
       )}
 
@@ -304,14 +363,14 @@ export default function EmailCalendar({
           <ul>
             {upcoming.map((e) => (
               <li key={e.id}>
-                <span className={`nl-dot is-${e.list}`} />
+                <span className={`nl-dot is-${e.list}`} style={catStyle(e, true)} />
                 <div>
                   <div className="nl-cal-up-date">
-                    {longDay(e.key)} · {arTime(e.when)} h
+                    {longDay(e.key)} · {timeText(e)}
                     <em> ({relDays(diffDaysKey(today, e.key))})</em>
                   </div>
                   <div className="nl-cal-up-subject">
-                    <span className={`nl-cal-up-tag is-${e.list}`}>{SOURCE_LABEL[e.list]}</span>
+                    <span className={`nl-cal-up-tag is-${e.list}`} style={catStyle(e)}>{sourceLabel(e)}</span>
                     <ItemSubject e={e} />
                   </div>
                 </div>
@@ -326,12 +385,13 @@ export default function EmailCalendar({
         Corpo: sale sola cuando se publica una nota del blog; un proceso automático revisa cada hora (al minuto 1),
         así que el mail llega como mucho una hora después de la hora de la nota.
         Redes: lo programado en tu página de Facebook; cuando se publica deja de aparecer.
+        Con “+ Agregar” cargás a mano eventos, publicaciones de otras redes, lanzamientos, colaboraciones o recordatorios.
       </p>
     </div>
   );
 }
 
-function DayPanel({ day, today, items, lateCorpo = [], isSkipped, busy, canSkip, onToggleSkip, onClose }) {
+function DayPanel({ day, today, items, lateCorpo = [], isSkipped, busy, canSkip, onToggleSkip, onClose, onAdd, onEdit }) {
   const past = day < today;
   const wd = weekdayOfKey(day);
   const rows = Object.entries(LISTS).filter(([list, cfg]) => wd === cfg.weekday || isSkipped(day, list));
@@ -340,7 +400,12 @@ function DayPanel({ day, today, items, lateCorpo = [], isSkipped, busy, canSkip,
     <div className="nl-cal-panel">
       <div className="nl-cal-panel-head">
         <strong>{longDay(day)}</strong>
-        <button type="button" className="nl-cal-panel-close" onClick={onClose} aria-label="Cerrar">✕</button>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          {onAdd && (
+            <button type="button" className="adm-btn adm-btn-secondary adm-btn-sm" onClick={onAdd}>+ Agregar algo este día</button>
+          )}
+          <button type="button" className="nl-cal-panel-close" onClick={onClose} aria-label="Cerrar">✕</button>
+        </div>
       </div>
 
       {items.length === 0 ? (
@@ -349,17 +414,22 @@ function DayPanel({ day, today, items, lateCorpo = [], isSkipped, busy, canSkip,
         <ul className="nl-cal-panel-list">
           {items.map((e) => (
             <li key={e.id}>
-              <span className={`nl-dot is-${e.kind === "sent" ? "sent" : e.list}`} />
-              <div>
+              <span className={`nl-dot is-${e.kind === "sent" ? "sent" : e.list}`} style={catStyle(e, true)} />
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="nl-cal-up-date">
-                  {SOURCE_LABEL[e.list]} · {e.kind === "sent" ? "salió" : "sale"} {arTime(e.when)} h
+                  {sourceLabel(e)} · {e.list === "manual" ? timeText(e) : `${e.kind === "sent" ? "salió" : "sale"} ${arTime(e.when)} h`}
+                  {e.list === "manual" && e.fields.end_time && !e.allDay && <em> a {e.fields.end_time} h</em>}
                   {e.list === "corpo" && e.kind === "scheduled" && e.publish_at && arDateKey(e.publish_at) !== day && (
                     <em> (la nota se publica el {longDay(arDateKey(e.publish_at))} a las {arTime(e.publish_at)} h)</em>
                   )}
                   {e.recipients ? <em> · a {e.recipients} personas</em> : null}
                 </div>
                 <div className="nl-cal-up-subject"><ItemSubject e={e} /></div>
+                {e.list === "manual" && <EntryDetails e={e} />}
               </div>
+              {e.list === "manual" && onEdit && (
+                <button type="button" className="adm-btn adm-btn-secondary adm-btn-sm" onClick={() => onEdit(e.entry)}>Editar</button>
+              )}
             </li>
           ))}
         </ul>
@@ -414,6 +484,145 @@ function DayPanel({ day, today, items, lateCorpo = [], isSkipped, busy, canSkip,
         </div>
       )}
     </div>
+  );
+}
+
+// Campos que ya van en el título o en el encabezado, así no se repiten abajo
+const SHOWN_ELSEWHERE = new Set(["title", "product", "with", "network", "format", "kind", "link", "end_time"]);
+
+/** Resto de los datos de algo cargado a mano (modalidad, lugar, notas…). */
+function EntryDetails({ e }) {
+  const defs = CATEGORIES[e.cat]?.fields || [];
+  const rows = defs.filter((d) => !SHOWN_ELSEWHERE.has(d.key) && e.fields[d.key]);
+  if (!rows.length) return null;
+  return (
+    <dl className="nl-cal-details">
+      {rows.map((d) => {
+        const v = e.fields[d.key];
+        return (
+          <div key={d.key} className={d.type === "textarea" ? "is-long" : ""}>
+            <dt>{d.label}</dt>
+            <dd>
+              {d.type === "date" ? longDay(v)
+                : d.type === "url" || /^https?:\/\//i.test(v)
+                  ? <a href={v} target="_blank" rel="noopener noreferrer">{v}</a>
+                  : v}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+/** Formulario para cargar o editar algo a mano; los campos cambian según la categoría. */
+function EntryForm({ initial, onSave, onCancel, onDelete }) {
+  const [category, setCategory] = useState(initial.category);
+  const [day, setDay] = useState(initial.day);
+  const [time, setTime] = useState(initial.time || "");
+  const [fields, setFields] = useState(initial.fields || {});
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState(null);
+  const cat = category && CATEGORIES[category];
+  const setField = (k, v) => setFields((f) => ({ ...f, [k]: v }));
+
+  async function submit(ev) {
+    ev.preventDefault();
+    const missing = cat.fields.find((d) => d.required && !String(fields[d.key] || "").trim());
+    if (missing) { setErr(`Completá “${missing.label}”`); return; }
+    if (!day) { setErr("Falta el día"); return; }
+    setSaving(true);
+    setErr(null);
+    // Solo se mandan los campos de la categoría elegida
+    const clean = Object.fromEntries(cat.fields.map((d) => [d.key, fields[d.key] || ""]));
+    const e = await onSave({ id: initial.id, category, day, time: time || null, fields: clean });
+    if (e) { setErr(e); setSaving(false); }
+  }
+
+  async function remove() {
+    if (!confirm("¿Borrar esto del calendario?")) return;
+    setSaving(true);
+    const e = await onDelete();
+    if (e) { setErr(e); setSaving(false); }
+  }
+
+  return (
+    <form className="nl-cal-panel nl-cal-form" onSubmit={submit} style={{ marginBottom: 14, marginTop: 0 }}>
+      <div className="nl-cal-panel-head">
+        <strong>{initial.id ? "Editar" : "Agregar al calendario"}</strong>
+        <button type="button" className="nl-cal-panel-close" onClick={onCancel} aria-label="Cerrar">✕</button>
+      </div>
+
+      <div className="adm-label" style={{ marginBottom: 6 }}>¿Qué es?</div>
+      <div className="nl-cal-cats" role="radiogroup" aria-label="Categoría">
+        {CATEGORY_KEYS.map((k) => {
+          const c = CATEGORIES[k];
+          const on = category === k;
+          return (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              className={`nl-cal-cat${on ? " is-on" : ""}`}
+              style={on ? { background: c.color, borderColor: c.color, color: "#fff" } : { borderColor: c.color, color: c.color }}
+              onClick={() => { setCategory(k); setErr(null); }}
+            >
+              {c.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {cat && (
+        <>
+          <div className="nl-cal-form-grid">
+            <label className="adm-form-group">
+              <span className="adm-label">Día *</span>
+              <input type="date" className="adm-input" value={day} onChange={(e) => setDay(e.target.value)} required />
+            </label>
+            <label className="adm-form-group">
+              <span className="adm-label">Hora <span className="nl-cal-hint">(vacío = todo el día)</span></span>
+              <input type="time" className="adm-input" value={time} onChange={(e) => setTime(e.target.value)} />
+            </label>
+            {cat.fields.map((d) => (
+              <label key={d.key} className={`adm-form-group${d.type === "textarea" || d.key === "title" ? " is-wide" : ""}`}>
+                <span className="adm-label">{d.label}{d.required ? " *" : ""}</span>
+                {d.type === "select" ? (
+                  <select className="adm-select" value={fields[d.key] || ""} onChange={(e) => setField(d.key, e.target.value)} required={d.required}>
+                    <option value="">{d.required ? "Elegí…" : "—"}</option>
+                    {d.options.map((o) => <option key={o} value={o}>{o}</option>)}
+                  </select>
+                ) : d.type === "textarea" ? (
+                  <textarea className="adm-textarea" style={{ minHeight: 80 }} value={fields[d.key] || ""} onChange={(e) => setField(d.key, e.target.value)} />
+                ) : (
+                  <input
+                    type={d.type === "url" ? "text" : d.type}
+                    inputMode={d.type === "url" ? "url" : undefined}
+                    className="adm-input"
+                    placeholder={d.placeholder || ""}
+                    value={fields[d.key] || ""}
+                    onChange={(e) => setField(d.key, e.target.value)}
+                    required={d.required}
+                  />
+                )}
+              </label>
+            ))}
+          </div>
+          {err && <div className="adm-alert adm-alert-error" style={{ marginBottom: 12 }}>{err}</div>}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="submit" className="adm-btn adm-btn-primary adm-btn-sm" disabled={saving}>
+              {saving ? "Guardando…" : "Guardar"}
+            </button>
+            <button type="button" className="adm-btn adm-btn-secondary adm-btn-sm" onClick={onCancel} disabled={saving}>Cancelar</button>
+            <div style={{ flex: 1 }} />
+            {onDelete && (
+              <button type="button" className="adm-btn adm-btn-danger adm-btn-sm" onClick={remove} disabled={saving}>Borrar</button>
+            )}
+          </div>
+        </>
+      )}
+    </form>
   );
 }
 
@@ -501,6 +710,21 @@ const CSS = `
 .nl-cal-up-tag.is-corpo { background:#e9e5f5; color:var(--corpo); }
 .nl-cal-up-tag.is-social { background:#e6eefc; color:#1f4590; }
 .nl-cal-empty { font-size:13px; color:var(--adm-fg-muted); }
+
+.nl-cal-cats { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+.nl-cal-cat { font:inherit; font-size:12px; font-weight:700; background:#fff; border:1.5px solid; border-radius:999px; padding:5px 12px; cursor:pointer; }
+.nl-cal-cat:not(.is-on):hover { background:#faf7f8; }
+.nl-cal-form-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px,1fr)); column-gap:12px; }
+.nl-cal-form-grid .adm-form-group { margin-bottom:12px; }
+.nl-cal-form-grid .is-wide { grid-column:1 / -1; }
+.nl-cal-hint { text-transform:none; letter-spacing:0; font-weight:400; }
+.nl-cal-details { margin:4px 0 0; display:flex; flex-wrap:wrap; gap:2px 14px; font-size:12px; color:var(--adm-fg-muted); }
+.nl-cal-details div { display:flex; gap:4px; min-width:0; }
+.nl-cal-details div.is-long { flex-basis:100%; }
+.nl-cal-details dt { font-weight:700; }
+.nl-cal-details dt::after { content:":"; }
+.nl-cal-details dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.nl-cal-details a { color:inherit; }
 .nl-cal-note { font-size:11px; color:var(--adm-fg-muted); margin:12px 2px 0; line-height:1.6; }
 
 @media (max-width: 720px) {
@@ -510,6 +734,7 @@ const CSS = `
   .nl-cal-chip.is-sent.is-carta { background:#dcb8c8; }
   .nl-cal-chip.is-sent.is-corpo { background:#c6bfe0; }
   .nl-cal-chip.is-social { background:var(--social); }
+  .nl-cal-chip.is-manual { background:var(--chip) !important; }
   .nl-cal-chip-time, .nl-cal-chip-text { display:none; }
   .nl-cal-flag { font-size:0; }
   .nl-cal-flag.is-missing::before { content:"!"; font-size:12px; }

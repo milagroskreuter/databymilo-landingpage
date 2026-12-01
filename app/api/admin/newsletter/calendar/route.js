@@ -24,15 +24,17 @@ function corpoMailAt(publishAt) {
  * - corpo: notas del blog programadas (= Edición Corpo que va a salir) y avisos
  *   ya mandados.
  * - skips: días que Milo marcó como "no mando" para la carta o la corpo.
+ * - entries: lo que Milo cargó a mano (ver ./entries y lib/calendar-entries.js).
  */
 export async function GET() {
   try {
     const supabase = getSupabaseAdmin();
 
-    const [postsRes, notifRes, skipsRes] = await Promise.all([
+    const [postsRes, notifRes, skipsRes, entriesRes] = await Promise.all([
       supabase.from("blog_posts").select("slug, title, published, publish_at"),
       supabase.from("corpo_post_notifications").select("post_slug, sent_at, recipients"),
       supabase.from("newsletter_skip_days").select("day, list"),
+      supabase.from("newsletter_calendar_entries").select("id, category, day, time, fields").order("day"),
     ]);
     if (postsRes.error) throw new Error(postsRes.error.message);
     if (notifRes.error) throw new Error(notifRes.error.message);
@@ -72,7 +74,12 @@ export async function GET() {
 
     // Si la tabla de días salteados todavía no existe, el calendario funciona igual
     const skips = skipsRes.error ? [] : skipsRes.data || [];
-    return Response.json({ corpo, skips, skipsAvailable: !skipsRes.error });
+    // Lo mismo con lo cargado a mano (eventos, otras redes, etc.)
+    const entries = entriesRes.error ? [] : entriesRes.data || [];
+    return Response.json({
+      corpo, skips, skipsAvailable: !skipsRes.error,
+      entries, entriesAvailable: !entriesRes.error,
+    });
   } catch (err) {
     return Response.json({ error: err.message }, { status: 500 });
   }

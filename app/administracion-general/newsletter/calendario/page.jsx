@@ -8,7 +8,8 @@ export default function CalendarioEnviosPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [meta, setMeta] = useState(null); // { connected, page, posts, error }
-  const [extra, setExtra] = useState({ corpo: [], skips: [], skipsAvailable: true }); // Edición Corpo + días "no mando"
+  // Edición Corpo + días "no mando" + lo cargado a mano
+  const [extra, setExtra] = useState({ corpo: [], skips: [], skipsAvailable: true, entries: [], entriesAvailable: true });
 
   async function loadEmails() {
     try {
@@ -37,7 +38,10 @@ export default function CalendarioEnviosPage() {
       const res = await fetch("/api/admin/newsletter/calendar");
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || "No se pudo traer Edición Corpo");
-      setExtra({ corpo: d.corpo || [], skips: d.skips || [], skipsAvailable: d.skipsAvailable !== false });
+      setExtra({
+        corpo: d.corpo || [], skips: d.skips || [], skipsAvailable: d.skipsAvailable !== false,
+        entries: d.entries || [], entriesAvailable: d.entriesAvailable !== false,
+      });
     } catch (e) {
       setError(e.message);
     }
@@ -69,6 +73,32 @@ export default function CalendarioEnviosPage() {
     }
   }
 
+  // Crea o edita algo cargado a mano. Devuelve un mensaje de error o null.
+  async function saveEntry(entry) {
+    const res = await fetch("/api/admin/newsletter/calendar/entries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(entry),
+    }).catch(() => null);
+    const d = await res?.json().catch(() => ({}));
+    if (!res?.ok) return d?.error || "No se pudo guardar. Probá de nuevo.";
+    setExtra((x) => ({
+      ...x,
+      entries: entry.id ? x.entries.map((e) => (e.id === entry.id ? d.entry : e)) : [...x.entries, d.entry],
+    }));
+    return null;
+  }
+
+  async function deleteEntry(id) {
+    const res = await fetch(`/api/admin/newsletter/calendar/entries?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) {
+      const d = await res?.json().catch(() => ({}));
+      return d?.error || "No se pudo borrar. Probá de nuevo.";
+    }
+    setExtra((x) => ({ ...x, entries: x.entries.filter((e) => e.id !== id) }));
+    return null;
+  }
+
   useEffect(() => { load(); }, []);
 
   return (
@@ -96,6 +126,10 @@ export default function CalendarioEnviosPage() {
             loading={loading}
             onReload={load}
             onToggleSkip={toggleSkip}
+            entries={extra.entries}
+            entriesAvailable={extra.entriesAvailable}
+            onSaveEntry={saveEntry}
+            onDeleteEntry={deleteEntry}
           />
         )}
       </div>
