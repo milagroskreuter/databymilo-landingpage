@@ -1,8 +1,7 @@
 // Datos y helpers del calendario general del hub: de dónde sale cada cosa,
 // sus colores y cómo se normaliza todo a un mismo formato de "ítem".
 import { arDateKey, arTime, arToISO, arDayStartISO, addDaysKey, weekdayOfKey } from "@/lib/marketing/content/dates";
-import { CATEGORIES, CATEGORY_KEYS, entryTitle } from "@/lib/calendar-entries";
-import { NETWORK_BY_ID, STATUS_BY_ID, FORMAT_BY_ID } from "@/lib/marketing/constants";
+import { CATEGORIES, entryTitle } from "@/lib/calendar-entries";
 
 export const MONTHS = [
   "enero", "febrero", "marzo", "abril", "mayo", "junio",
@@ -16,21 +15,40 @@ export const FIXED = {
   corpo: { label: "Edición Corpo", short: "corpo", weekday: 2, dayName: "martes", dayPlural: "martes" },
 };
 
-const SHORT_CAT = {
-  evento: "Eventos", redes: "Redes (a mano)", lanzamiento: "Lanzamientos", colaboracion: "Colaboraciones", otro: "Otros",
+/**
+ * Cómo se ve cada cosa. Los mails propios van en tonos vino; las publicaciones,
+ * con el color de su app; lo demás que se carga a mano, con el de su categoría.
+ * bg = fondo del chip (puede ser un degradé) · color = color sólido para puntos
+ * y bordes · badge = sigla chiquita que va adentro del chip.
+ */
+export const LOOKS = {
+  carta: { label: "Carta", long: "La carta del domingo", color: "#7a1640", badge: "✉" },
+  corpo: { label: "Corpo", long: "Edición Corpo", color: "#c0457a", badge: "✦" },
+  instagram: {
+    label: "Instagram", long: "Instagram", color: "#d62976", badge: "IG",
+    bg: "linear-gradient(45deg,#f5a623 0%,#e4405f 45%,#c13584 75%,#833ab4 100%)",
+  },
+  facebook: { label: "Facebook", long: "Facebook (Meta)", color: "#1877f2", badge: "f" },
+  linkedin: { label: "LinkedIn", long: "LinkedIn", color: "#0a66c2", badge: "in" },
+  tiktok: { label: "TikTok", long: "TikTok", color: "#111111", badge: "TT", ring: "#25f4ee" },
+  youtube: { label: "YouTube", long: "YouTube", color: "#e00000", badge: "▶" },
+  threads: { label: "Threads", long: "Threads", color: "#333333", badge: "@" },
+  x: { label: "X", long: "X (Twitter)", color: "#000000", badge: "X" },
+  pinterest: { label: "Pinterest", long: "Pinterest", color: "#e60023", badge: "P" },
+  substack: { label: "Substack", long: "Substack", color: "#ff6719", badge: "S" },
+  "otra-red": { label: "Otra red", long: "Otra red", color: "#6b7280", badge: "•" },
+  evento: { label: "Eventos", long: "Evento", color: CATEGORIES.evento.color, badge: "★" },
+  lanzamiento: { label: "Lanzamientos", long: "Lanzamiento o promo", color: CATEGORIES.lanzamiento.color, badge: "$" },
+  colaboracion: { label: "Colaboraciones", long: "Colaboración / entrevista", color: CATEGORIES.colaboracion.color, badge: "⇄" },
+  otro: { label: "Otros", long: "Recordatorio / otro", color: CATEGORIES.otro.color, badge: "•" },
 };
+export const LOOK_KEYS = Object.keys(LOOKS);
 
-// Todas las fuentes, en el orden de los filtros. color = fuerte, tint = fondo suave.
-export const SOURCES = {
-  carta: { label: "Carta", long: "La carta del domingo", color: "#8b1a4a", tint: "#f6e3ec" },
-  corpo: { label: "Corpo", long: "Edición Corpo", color: "#4f3d8f", tint: "#e9e5f5" },
-  contenido: { label: "Contenido", long: "Calendario de contenido", color: "#4a7c2a", tint: "#e8f1e1" },
-  meta: { label: "Meta", long: "Programado en Meta", color: "#3b6fd8", tint: "#e6eefc" },
-  ...Object.fromEntries(CATEGORY_KEYS.map((k) => [
-    k, { label: SHORT_CAT[k] || CATEGORIES[k].label, long: CATEGORIES[k].label, color: CATEGORIES[k].color, tint: CATEGORIES[k].tint, manual: true },
-  ])),
+// Nombre de la red (como se elige en el formulario) → app
+const NETWORK_LOOK = {
+  Instagram: "instagram", LinkedIn: "linkedin", TikTok: "tiktok", YouTube: "youtube", Threads: "threads",
+  "X (Twitter)": "x", Facebook: "facebook", Pinterest: "pinterest", Substack: "substack", Otra: "otra-red",
 };
-export const SOURCE_KEYS = Object.keys(SOURCES);
 
 export function longDay(key) {
   const [, m, d] = key.split("-").map(Number);
@@ -74,12 +92,12 @@ function postTitle(p) {
 
 /**
  * Todo lo que va al calendario, con un mismo formato:
- * { id, src, kind: scheduled | sent | planned, when, day, allDay, subject, href, detail, ... }
- * - scheduled: va a salir solo (carta, corpo, Meta)
- * - sent: ya salió / se publicó
- * - planned: está en el plan (contenido de Marketing, lo cargado a mano)
+ * { id, src, look, kind: scheduled | sent | planned, when, day, allDay, subject, href, ... }
+ * - src: de dónde viene (carta, corpo, meta o la categoría de lo cargado a mano)
+ * - look: cómo se pinta y cómo se filtra (ver LOOKS)
+ * - kind: scheduled = sale solo · sent = ya salió · planned = cargado a mano
  */
-export function buildItems({ broadcasts = [], corpo = [], socialPosts = [], content = [], entries = [] }) {
+export function buildItems({ broadcasts = [], corpo = [], socialPosts = [], entries = [] }) {
   const out = [];
   const add = (it) => {
     const day = it.day || (it.when && arDateKey(it.when));
@@ -88,36 +106,29 @@ export function buildItems({ broadcasts = [], corpo = [], socialPosts = [], cont
 
   for (const b of broadcasts) {
     add({
-      id: `carta-${b.id}`, src: "carta", when: broadcastWhen(b), subject: b.subject || "(sin asunto)",
+      id: `carta-${b.id}`, src: "carta", look: "carta", when: broadcastWhen(b), subject: b.subject || "(sin asunto)",
       kind: b.status === "scheduled" ? "scheduled" : "sent", recipients: b.recipients,
     });
   }
   for (const c of corpo) {
     add({
-      id: c.id, src: "corpo", when: c.when, subject: c.subject || "(sin título)", publish_at: c.publish_at,
+      id: c.id, src: "corpo", look: "corpo", when: c.when, subject: c.subject || "(sin título)", publish_at: c.publish_at,
       kind: c.status === "scheduled" ? "scheduled" : "sent", recipients: c.recipients,
     });
   }
+  // Lo programado en la página de Facebook (Meta Business Suite)
   for (const p of socialPosts) {
-    add({ id: `fb-${p.id}`, src: "meta", when: p.when, subject: postTitle(p), kind: "scheduled", href: p.permalink });
-  }
-  for (const c of content) {
-    const net = NETWORK_BY_ID[c.network]?.label || c.network || "";
-    const published = c.status === "publicado";
-    add({
-      id: `mk-${c.id}`, src: "contenido", when: published && c.published_at ? c.published_at : c.scheduled_at,
-      subject: `${net ? `${net}: ` : ""}${c.title || "(sin título)"}`,
-      kind: published ? "sent" : "planned",
-      status: STATUS_BY_ID[c.status]?.label || c.status,
-      format: FORMAT_BY_ID[c.format]?.label || c.format,
-      href: published && c.permalink ? c.permalink : null,
-      internal: "/administracion-general/marketing/calendario",
-    });
+    add({ id: `fb-${p.id}`, src: "meta", look: "facebook", when: p.when, subject: postTitle(p), kind: "scheduled", href: p.permalink });
   }
   for (const en of entries) {
+    const isRed = en.category === "redes";
+    const look = isRed ? NETWORK_LOOK[en.fields?.network] || "otra-red" : en.category;
     add({
-      id: en.id, src: en.category, kind: "planned", entry: en, fields: en.fields || {}, day: en.day,
-      subject: entryTitle(en), allDay: !en.time, href: en.fields?.link || null,
+      id: en.id, src: en.category, look, kind: "planned", entry: en, fields: en.fields || {}, day: en.day,
+      // En las publicaciones la app ya se ve por el color y la sigla: alcanza con el tema
+      subject: isRed ? en.fields?.title || "(sin tema)" : entryTitle(en),
+      format: isRed ? en.fields?.format || null : null,
+      allDay: !en.time, href: en.fields?.link || null,
       when: en.time ? arToISO(en.day, en.time) : arDayStartISO(en.day),
     });
   }

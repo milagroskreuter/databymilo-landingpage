@@ -1,7 +1,7 @@
 "use client";
 // Calendario general del hub: en un mes junta la carta del domingo, Edición
-// Corpo, las piezas del calendario de contenido, lo programado en Meta y lo que
-// Milo carga a mano. Marca los envíos fijos que faltan, los días "no mando" y
+// Corpo, lo programado en Meta y lo que Milo carga a mano (cada publicación con
+// el color de su app; la carta y la corpo en tonos vino). Marca los envíos fijos que faltan, los días "no mando" y
 // los días bloqueados (ese día no se publica ni se manda nada).
 //
 // Pantalla: avisos arriba (solo si hay algo que mirar), barra con mes y filtros,
@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { arDateKey, arTime, addDaysKey, weekStartKey, weekdayOfKey, diffDaysKey } from "@/lib/marketing/content/dates";
 import {
-  FIXED, SOURCES, SOURCE_KEYS, MONTHS, longDay, shortDay, relDays, nextWeekdays, timeText, chipTime, buildItems,
+  FIXED, LOOKS, LOOK_KEYS, MONTHS, longDay, shortDay, relDays, nextWeekdays, timeText, chipTime, buildItems,
 } from "./calendarUtils";
 import { EntryForm, EntryDetails, BlockForm } from "./EntryForm";
 
@@ -23,7 +23,7 @@ const MAX_PILLS = 4; // fechas faltantes a la vista antes de "+N"
 const HIDDEN_KEY = "cal_hidden_sources";
 
 export default function Calendar({
-  broadcasts, corpo, socialPosts, content, entries, skips, blocked,
+  broadcasts, corpo, socialPosts, entries, skips, blocked,
   skipsAvailable = true, entriesAvailable = true, blockedAvailable = true,
   loading, onReload, onToggleSkip, onSaveEntry, onDeleteEntry, onSetBlocked, sideFooter,
 }) {
@@ -59,12 +59,12 @@ export default function Calendar({
   }
 
   const allItems = useMemo(
-    () => buildItems({ broadcasts, corpo, socialPosts, content, entries }),
-    [broadcasts, corpo, socialPosts, content, entries]
+    () => buildItems({ broadcasts, corpo, socialPosts, entries }),
+    [broadcasts, corpo, socialPosts, entries]
   );
   const byDay = useMemo(() => {
     const map = {};
-    for (const it of allItems) if (!hidden.has(it.src)) (map[it.day] ||= []).push(it);
+    for (const it of allItems) if (!hidden.has(it.look)) (map[it.day] ||= []).push(it);
     return map;
   }, [allItems, hidden]);
   // Para los avisos se mira todo, aunque esté filtrado
@@ -176,7 +176,7 @@ export default function Calendar({
               const shown = open ? all : all.slice(0, MAX_PILLS);
               return (
                 <div key={list} className="cal-attn-group">
-                  <span className="cal-attn-label"><i className="cal-dot" style={{ background: SOURCES[list].color }} /> Falta {cfg.short}</span>
+                  <span className="cal-attn-label"><i className="cal-dot" style={{ background: LOOKS[list].color }} /> Falta {cfg.short}</span>
                   {shown.map((d) => (
                     <button key={d} type="button" className="cal-pill is-warn" onClick={() => openDay(d)} title={`Ver el ${longDay(d)}`}>
                       {shortDay(d)}
@@ -237,10 +237,10 @@ export default function Calendar({
 
       {/* ── Filtros (también hacen de referencia de colores) ── */}
       <div className="cal-filters" role="group" aria-label="Qué mostrar">
-        {SOURCE_KEYS.map((k) => {
-          const s = SOURCES[k];
+        {LOOK_KEYS.filter((k) => k === "carta" || k === "corpo" || hidden.has(k) || allItems.some((it) => it.look === k)).map((k) => {
+          const s = LOOKS[k];
           const on = !hidden.has(k);
-          const count = allItems.filter((it) => it.src === k && it.day.startsWith(month)).length;
+          const count = allItems.filter((it) => it.look === k && it.day.startsWith(month)).length;
           return (
             <button
               key={k}
@@ -250,7 +250,7 @@ export default function Calendar({
               onClick={() => toggleSource(k)}
               title={`${on ? "Ocultar" : "Mostrar"}: ${s.long}`}
             >
-              <i className="cal-dot" style={{ background: on ? s.color : "transparent", borderColor: s.color }} />
+              <AppBadge look={k} off={!on} />
               {s.label}
               {count > 0 && <span className="cal-filter-n">{count}</span>}
             </button>
@@ -317,7 +317,6 @@ export default function Calendar({
           </div>
           <div className="cal-legend">
             <span><i className="cal-dot is-sent" /> Ya salió</span>
-            <span><i className="cal-dot is-planned" /> En el plan</span>
             <span><i className="cal-dot is-missing" /> Falta un envío fijo</span>
             <span><i className="cal-dot is-blocked" /> Día bloqueado</span>
           </div>
@@ -390,15 +389,30 @@ export default function Calendar({
   );
 }
 
-function Chip({ it }) {
-  const s = SOURCES[it.src];
-  const style = it.kind === "scheduled"
-    ? { background: s.color, color: "#fff" }
-    : it.kind === "sent"
-      ? { background: "#f3eff1", color: "#7a6870", boxShadow: `inset 3px 0 0 ${s.color}` }
-      : { background: s.tint, color: s.color, boxShadow: `inset 3px 0 0 ${s.color}` };
+/** Cuadradito con la sigla y el color de la app (o de la categoría). */
+function AppBadge({ look, off = false, size }) {
+  const s = LOOKS[look];
+  if (!s) return null;
   return (
-    <span className={`cal-chip is-${it.kind}`} style={{ ...style, "--chip": s.color }} title={`${s.long}: ${it.subject} · ${timeText(it)}`}>
+    <span
+      className={`cal-badge${off ? " is-off" : ""}${size === "lg" ? " is-lg" : ""}`}
+      style={off ? { borderColor: s.color, color: s.color } : { background: s.bg || s.color, boxShadow: s.ring ? `inset -2px 0 0 ${s.ring}` : undefined }}
+      aria-hidden="true"
+    >
+      {s.badge}
+    </span>
+  );
+}
+
+function Chip({ it }) {
+  const s = LOOKS[it.look];
+  const sent = it.kind === "sent";
+  const style = sent
+    ? { background: "#f1ecee", color: "#8a7a81" }
+    : { background: s.bg || s.color, color: "#fff", boxShadow: s.ring ? `inset -3px 0 0 ${s.ring}` : undefined };
+  return (
+    <span className={`cal-chip is-${it.kind}`} style={{ ...style, "--chip": s.bg || s.color }} title={`${s.long}: ${it.subject} · ${sent ? "ya salió · " : ""}${timeText(it)}`}>
+      <span className="cal-chip-badge" style={sent ? { background: s.color } : undefined}>{s.badge}</span>
       {chipTime(it) && <span className="cal-chip-time">{chipTime(it)}</span>}
       <span className="cal-chip-text">{it.subject}</span>
     </span>
@@ -421,22 +435,20 @@ function SidePanel({ title, sub, onClose, children }) {
 }
 
 function ItemRow({ it, onEdit }) {
-  const s = SOURCES[it.src];
-  const verb = it.kind === "sent" ? (it.src === "contenido" ? "publicado" : "salió") : it.kind === "scheduled" ? "sale" : "";
+  const s = LOOKS[it.look];
+  const verb = it.kind === "sent" ? "salió" : it.kind === "scheduled" ? "sale" : "";
   const title = it.href
     ? <a href={it.href} target="_blank" rel="noopener noreferrer">{it.subject}</a>
-    : it.internal
-      ? <Link href={it.internal}>{it.subject}</Link>
-      : it.subject;
+    : it.subject;
   return (
     <li className={`cal-item is-${it.kind}`}>
-      <i className="cal-dot" style={{ background: it.kind === "sent" ? "#d6c8ce" : s.color }} />
+      <span style={{ opacity: it.kind === "sent" ? 0.45 : 1, marginTop: 1 }}><AppBadge look={it.look} size="lg" /></span>
       <div className="cal-item-body">
         <div className="cal-item-meta">
-          <span className="cal-tag" style={{ background: s.tint, color: s.color }}>{s.label}</span>
+          <span className="cal-tag" style={{ color: s.color }}>{s.long}</span>
           {verb && `${verb} `}{timeText(it)}
           {it.fields?.end_time && !it.allDay ? ` a ${it.fields.end_time} h` : ""}
-          {it.status && it.src === "contenido" ? ` · ${it.status}` : ""}
+          {it.format ? ` · ${it.format}` : ""}
           {it.recipients ? ` · a ${it.recipients} personas` : ""}
         </div>
         <div className="cal-item-title">{title}</div>
@@ -455,7 +467,7 @@ function DayDetail({
 }) {
   const past = day < today;
   const wd = weekdayOfKey(day);
-  const shown = items.filter((it) => !hidden.has(it.src));
+  const shown = items.filter((it) => !hidden.has(it.look));
   const hiddenCount = items.length - shown.length;
   const fixedRows = blockedDay ? [] : Object.entries(FIXED).filter(([list, cfg]) => wd === cfg.weekday || isSkipped(day, list));
   // Nota que se publica este día pero el aviso de Corpo sale al día siguiente
@@ -504,7 +516,7 @@ function DayDetail({
             const scheduled = items.some((it) => it.src === list && it.kind === "scheduled");
             return (
               <div key={list} className="cal-fixed-row">
-                <span className="cal-fixed-name"><i className="cal-dot" style={{ background: SOURCES[list].color }} /> {cfg.label}</span>
+                <span className="cal-fixed-name"><AppBadge look={list} /> {cfg.label}</span>
                 {scheduled ? (
                   <span className="cal-ok">✓ programada</span>
                 ) : skipped ? (
@@ -565,7 +577,7 @@ function Upcoming({ today, byDay, blockedMap, loading, onOpen }) {
           {blocked && <div className="cal-up-blocked">⛔ Bloqueado{blocked.reason ? ` · ${blocked.reason}` : ""}</div>}
           {items.map((it) => (
             <div key={it.id} className="cal-up-item">
-              <i className="cal-dot" style={{ background: SOURCES[it.src].color }} />
+              <AppBadge look={it.look} />
               <span className="cal-up-time">{chipTime(it) || "—"}</span>
               <span className="cal-up-text">{it.subject}</span>
             </div>
@@ -638,8 +650,13 @@ const CSS = `
 .cal-day.is-today .cal-num { background:var(--adm-accent); color:#fff; border-radius:999px; opacity:1; }
 .cal-block-tag { font-size:10px; font-weight:700; color:#7a6870; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
 
-.cal-chip { display:flex; gap:4px; align-items:baseline; font-size:11px; line-height:1.3; border-radius:5px; padding:2px 6px; min-width:0; }
-.cal-chip-time { font-weight:700; flex:none; opacity:.85; font-variant-numeric:tabular-nums; }
+.cal-chip { display:flex; gap:4px; align-items:center; font-size:11px; font-weight:600; line-height:1.3; border-radius:6px; padding:3px 6px 3px 3px; min-width:0; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+.cal-chip.is-sent { box-shadow:none; font-weight:500; }
+.cal-chip-badge { flex:none; min-width:16px; height:16px; padding:0 2px; box-sizing:border-box; border-radius:4px; background:rgba(255,255,255,.22); color:#fff; font-size:9px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; letter-spacing:-.02em; }
+.cal-chip-time { font-weight:800; flex:none; font-variant-numeric:tabular-nums; }
+.cal-badge { flex:none; display:inline-flex; align-items:center; justify-content:center; min-width:16px; height:16px; padding:0 2px; box-sizing:border-box; border-radius:4px; color:#fff; font-size:9px; font-weight:800; line-height:1; border:1.5px solid transparent; letter-spacing:-.02em; }
+.cal-badge.is-lg { min-width:22px; height:22px; font-size:11px; border-radius:6px; }
+.cal-badge.is-off { background:transparent; }
 .cal-chip-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .cal-more { font-size:11px; font-weight:700; color:var(--adm-fg-muted); padding:0 6px; }
 .cal-flag { font-size:11px; font-weight:700; margin-top:auto; }
@@ -660,13 +677,12 @@ const CSS = `
 
 .cal-items { list-style:none; margin:0 0 12px; padding:0; display:flex; flex-direction:column; gap:12px; }
 .cal-item { display:flex; gap:10px; align-items:flex-start; font-size:13px; }
-.cal-item > .cal-dot { margin-top:5px; }
 .cal-item-body { flex:1; min-width:0; }
 .cal-item-meta { font-size:12px; color:var(--adm-fg-muted); display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
 .cal-item-title { color:var(--adm-ink,#1a1a1a); font-weight:600; margin-top:2px; overflow-wrap:anywhere; }
 .cal-item-title a { color:inherit; }
 .cal-item.is-sent .cal-item-title { color:var(--adm-fg-muted); font-weight:500; }
-.cal-tag { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; border-radius:4px; padding:1px 5px; margin-right:2px; }
+.cal-tag { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; margin-right:4px; }
 
 .cal-banner { border-radius:8px; padding:9px 12px; font-size:12px; line-height:1.5; margin-bottom:12px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
 .cal-banner.is-blocked { background:repeating-linear-gradient(45deg,#f6f3f4,#f6f3f4 6px,#fff 6px,#fff 12px); border:1px solid #ddd3d7; color:#5a4a51; font-size:13px; }
@@ -724,9 +740,9 @@ const CSS = `
 @media (max-width: 720px) {
   .cal-day { min-height:60px; padding:4px; }
   .cal-head { padding:6px 2px; font-size:10px; letter-spacing:0; }
-  .cal-chip { padding:0; height:6px; border-radius:3px; box-shadow:none !important; background:var(--chip) !important; }
+  .cal-chip { padding:0; height:7px; border-radius:3px; box-shadow:none !important; background:var(--chip) !important; }
   .cal-chip.is-sent { opacity:.35; }
-  .cal-chip-time, .cal-chip-text, .cal-block-tag { display:none; }
+  .cal-chip-time, .cal-chip-text, .cal-chip-badge, .cal-block-tag { display:none; }
   .cal-more { font-size:10px; padding:0; }
   .cal-flag { font-size:0; }
   .cal-flag.is-missing::before { content:"!"; font-size:12px; }

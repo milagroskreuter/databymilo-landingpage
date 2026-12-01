@@ -1,6 +1,6 @@
 "use client";
-// Calendario general del hub: todo lo que sale (mails, notas, redes) y lo que
-// Milo carga a mano, en un solo lugar. Acá se cargan los datos; la pantalla
+// Calendario general del hub: los envíos (carta, corpo), lo programado en Meta
+// y lo que Milo carga a mano, en un solo lugar. Acá se cargan los datos; la pantalla
 // está en ./Calendar.jsx.
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -8,7 +8,7 @@ import Calendar from "./Calendar";
 
 const EMPTY_EXTRA = {
   corpo: [], skips: [], skipsAvailable: true, entries: [], entriesAvailable: true,
-  blocked: [], blockedAvailable: true, content: [],
+  blocked: [], blockedAvailable: true,
 };
 
 async function postJSON(url, body) {
@@ -49,12 +49,11 @@ export default function CalendarioPage() {
   async function loadExtra() {
     const res = await fetch("/api/admin/newsletter/calendar").catch(() => null);
     const d = await res?.json().catch(() => ({}));
-    if (!res?.ok) throw new Error(d?.error || "No se pudo traer Corpo, contenido y lo cargado a mano");
+    if (!res?.ok) throw new Error(d?.error || "No se pudo traer Corpo y lo cargado a mano");
     setExtra({
       corpo: d.corpo || [], skips: d.skips || [], skipsAvailable: d.skipsAvailable !== false,
       entries: d.entries || [], entriesAvailable: d.entriesAvailable !== false,
       blocked: d.blocked || [], blockedAvailable: d.blockedAvailable !== false,
-      content: d.content || [],
     });
   }
 
@@ -133,7 +132,6 @@ export default function CalendarioPage() {
           broadcasts={broadcasts}
           corpo={extra.corpo}
           socialPosts={meta?.posts || []}
-          content={extra.content}
           entries={extra.entries}
           skips={extra.skips}
           blocked={extra.blocked}
@@ -167,7 +165,6 @@ function SideFooter({ meta, onMetaChange }) {
           <strong>Corpo:</strong> sale sola cuando se publica una nota del blog; un proceso revisa cada hora (al minuto 1), así que el mail
           llega como mucho una hora después de la hora de la nota.
         </p>
-        <p><strong>Contenido:</strong> las piezas con fecha del calendario de contenido de Marketing.</p>
         <p><strong>Meta:</strong> lo programado en tu página de Facebook; cuando se publica deja de aparecer.</p>
         <p><strong>El resto</strong> lo cargás vos con “+ Agregar”. Con “Bloquear días” marcás los días en que no publicás ni mandás nada.</p>
       </details>
