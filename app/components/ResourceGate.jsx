@@ -112,7 +112,6 @@ export default function ResourceGate({ slug, title }) {
     borderRadius: 14,
     background: "var(--rosa-50)",
     border: "1px dashed rgba(139,26,74,.3)",
-    maxWidth: 560,
   };
 
   if (done?.mode === "sent") {
