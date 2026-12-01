@@ -52,6 +52,9 @@ const nextConfig = {
         source: "/:path*.pdf",
         headers: [
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          // Los recursos gratis se entregan por mail a cambio de sumarse a la carta:
+          // que Google no muestre los PDFs sueltos en los resultados.
+          { key: "X-Robots-Tag", value: "noindex" },
         ],
       },
     ];

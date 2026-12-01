@@ -5,7 +5,7 @@ import Footer from "../../components/sections/Footer";
 import SectionDivider from "../../components/SectionDivider";
 import TypeEyebrow from "../../components/primitives/TypeEyebrow";
 import { getResourceBySlug, getAvailableResources, getPaidResources } from "../../lib/resources";
-import DownloadButton from "../../components/DownloadButton";
+import ResourceGate from "../../components/ResourceGate";
 
 export async function generateStaticParams() {
   return (await getAvailableResources()).map((r) => ({ slug: r.slug }));
@@ -167,13 +167,7 @@ function ResourceJsonLd({ resource }) {
         },
         publisher: { "@id": `${base}/#person` },
         isPartOf: { "@id": `${base}/#website` },
-        ...(resource.href && {
-          associatedMedia: {
-            "@type": "MediaObject",
-            contentUrl: `${base}${resource.href}`,
-            encodingFormat: "application/pdf",
-          },
-        }),
+        // Sin associatedMedia/contentUrl: el PDF se entrega por mail, no se anuncia su dirección.
       },
       {
         "@type": "BreadcrumbList",
@@ -331,18 +325,9 @@ export default async function ResourcePage({ params }) {
               </blockquote>
             )}
 
-            <DownloadButton href={resource.href} title={resource.title} slug={resource.slug} />
-
-            <div
-              style={{
-                marginTop: 12,
-                fontFamily: "var(--font-body)",
-                fontSize: 12,
-                color: "var(--fg-3)",
-              }}
-            >
-              Sin registro. Sin mail. Sin letra chica.
-            </div>
+            {/* El PDF llega por mail a cambio de sumarse a La carta del domingo.
+                La dirección del archivo no se pone en la página. */}
+            <ResourceGate slug={resource.slug} title={resource.title} />
 
             <OtherResources currentSlug={resource.slug} />
           </article>

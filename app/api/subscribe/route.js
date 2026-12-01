@@ -3,35 +3,9 @@ import { rateLimit, getIp } from "@/lib/rate-limit";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { getLists, subscribeToList } from "@/lib/lists";
 import { notifyAdmin } from "@/lib/notify";
+import { subscribeCarta, cleanFirstName, EMAIL_RE } from "@/lib/carta";
 
 export const dynamic = "force-dynamic";
-
-const AUDIENCE_ID =
-  process.env.RESEND_AUDIENCE_ID ?? "5d28eac4-182a-4bc6-9a9a-5d2a7028ea89";
-
-const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,63}$/;
-
-/** Alta en La carta del domingo (audiencia de Resend). */
-async function subscribeCarta(resend, email, firstName) {
-  // Resend hace "upsert" al crear, así que primero miramos si ya existía
-  // para poder distinguir una suscripción nueva de un reenvío del formulario.
-  let status = "new";
-  try {
-    const { data: existing } = await resend.contacts.get({ audienceId: AUDIENCE_ID, email });
-    if (existing?.id) status = existing.unsubscribed ? "resubscribed" : "existing";
-  } catch {}
-
-  if (status === "existing") return status;
-
-  const { error } = await resend.contacts.create({
-    email,
-    firstName: firstName || undefined,
-    audienceId: AUDIENCE_ID,
-    unsubscribed: false,
-  });
-  if (error) throw new Error(error.message || "Resend contact error");
-  return status;
-}
 
 export async function POST(request) {
   const { ok } = rateLimit(`subscribe:${getIp(request)}`, { max: 5, windowMs: 60_000 });
@@ -52,10 +26,7 @@ export async function POST(request) {
   const email =
     typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   // El nombre termina dentro de mails nuestros: fuera etiquetas, links y saltos de línea.
-  const firstName =
-    typeof body?.name === "string"
-      ? body.name.replace(/[<>{}\u0000-\u001f]/g, "").replace(/https?:\/\/\S+/gi, "").trim().slice(0, 80)
-      : undefined;
+  const firstName = cleanFirstName(body?.name);
 
   if (!EMAIL_RE.test(email)) {
     return Response.json({ error: "Email inválido" }, { status: 400 });

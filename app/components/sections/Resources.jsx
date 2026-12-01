@@ -37,7 +37,7 @@ export default function Resources({ resources = [], paidResources = [] }) {
 
       <div style={{ display: "flex", alignItems: "center", gap: 20, marginTop: 96 }}>
         <div style={{ flex: 1, height: 1, background: "rgba(139,26,74,.2)" }} />
-        <span className="eyebrow-j" style={{ letterSpacing: ".22em" }}>Gratis · Sin mail, sin pop-up</span>
+        <span className="eyebrow-j" style={{ letterSpacing: ".22em" }}>Gratis · Te llegan por mail</span>
         <div style={{ flex: 1, height: 1, background: "rgba(139,26,74,.2)" }} />
       </div>
 

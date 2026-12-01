@@ -117,7 +117,7 @@ async function ResourcesTeaser() {
           <div className="guarda-stamp">★ GUARDA ESTO</div>
         </div>
         <p className="section-intro" style={{ marginTop: 20 }}>
-          Tres descargas para empezar. Sin mail, sin pop-up, sin letra chica.
+          Tres descargas para empezar. Gratis, te llegan por mail junto con La carta del domingo.
         </p>
       </Reveal>
       <div className="biblioteca-grid">
