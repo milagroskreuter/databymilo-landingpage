@@ -25,16 +25,25 @@ function corpoMailAt(publishAt) {
  *   ya mandados.
  * - skips: días que Milo marcó como "no mando" para la carta o la corpo.
  * - entries: lo que Milo cargó a mano (ver ./entries y lib/calendar-entries.js).
+ * - blocked: días bloqueados (no se publica ni se manda nada; ver ./blocked).
+ * - content: piezas con fecha del calendario de contenido de Marketing (mk_content).
  */
 export async function GET() {
   try {
     const supabase = getSupabaseAdmin();
 
-    const [postsRes, notifRes, skipsRes, entriesRes] = await Promise.all([
+    const [postsRes, notifRes, skipsRes, entriesRes, blockedRes, contentRes] = await Promise.all([
       supabase.from("blog_posts").select("slug, title, published, publish_at"),
       supabase.from("corpo_post_notifications").select("post_slug, sent_at, recipients"),
       supabase.from("newsletter_skip_days").select("day, list"),
       supabase.from("newsletter_calendar_entries").select("id, category, day, time, fields").order("day"),
+      supabase.from("calendar_blocked_days").select("day, reason").order("day"),
+      // Piezas del calendario de contenido de Marketing que tienen fecha
+      supabase
+        .from("mk_content")
+        .select("id, title, network, format, status, scheduled_at, published_at, permalink")
+        .not("scheduled_at", "is", null)
+        .neq("status", "descartado"),
     ]);
     if (postsRes.error) throw new Error(postsRes.error.message);
     if (notifRes.error) throw new Error(notifRes.error.message);
@@ -79,6 +88,9 @@ export async function GET() {
     return Response.json({
       corpo, skips, skipsAvailable: !skipsRes.error,
       entries, entriesAvailable: !entriesRes.error,
+      blocked: blockedRes.error ? [] : blockedRes.data || [],
+      blockedAvailable: !blockedRes.error,
+      content: contentRes.error ? [] : contentRes.data || [],
     });
   } catch (err) {
     return Response.json({ error: err.message }, { status: 500 });
