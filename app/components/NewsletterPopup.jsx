@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import CorpoCheckbox from "./CorpoCheckbox";
+import { markSubscribed } from "./subscribed";
 
 // Páginas donde el popup estorba: quien se acaba de dar de baja, las páginas de
 // suscripción a listas (ya son un formulario) y recursos (las landings de venta
@@ -127,7 +128,7 @@ export default function NewsletterPopup() {
       });
       if (!res.ok) throw new Error();
       setSent(true);
-      try { localStorage.setItem("popup_subscribed", "1"); } catch {}
+      markSubscribed();
       setTimeout(dismiss, 2200);
     } catch {
       triggerError("Ups, algo se enredó. Probá de nuevo.");

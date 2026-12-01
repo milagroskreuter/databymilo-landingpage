@@ -5,6 +5,7 @@ import Topbar from "./components/Topbar";
 import ScrollProgress from "./components/ScrollProgress";
 import CursorSparkles from "./components/CursorSparkles";
 import JsonLd from "./components/JsonLd";
+import MetaPixel from "./components/MetaPixel";
 import WelcomeConfetti from "./components/WelcomeConfetti";
 import PublicOnlyWidgets, { PublicOnly } from "./components/PublicOnlyWidgets";
 import "./globals.css";
@@ -121,6 +122,7 @@ export default function RootLayout({ children }) {
         <PublicOnly><Topbar /></PublicOnly>
         <div style={{ position: "relative", zIndex: 1 }}>{children}</div>
         <Analytics />
+        <MetaPixel />
         {/* Google Tag Manager y Google Analytics, después de hidratar para no frenar
             la primera carga. GA4 se carga directo: el contenedor de GTM no tiene un tag
             de GA4, así que sin este snippet no se registran visitas. */}
