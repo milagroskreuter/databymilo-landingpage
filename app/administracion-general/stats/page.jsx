@@ -315,7 +315,13 @@ export default function StatsPage() {
   }, []);
 
   const ov = data?.overview;
-  const pages = data?.pages || [];
+  // Vercel junta todo lo que pasa el límite en una fila "Others". Pedimos 100 páginas,
+  // mostramos las 10 más vistas y el resto (incluido "Others") va al final como una sola fila.
+  const allPages = data?.pages || [];
+  const realPages = allPages.filter(p => p.requestPath !== "Others");
+  const pages = realPages.slice(0, 10);
+  const restPages = [...realPages.slice(10), ...allPages.filter(p => p.requestPath === "Others")];
+  const restViews = restPages.reduce((s, p) => s + (p.pageviews || 0), 0);
   const refs = data?.referrers || [];
   const devices = data?.devices || [];
   const countries = data?.countries || [];
@@ -371,7 +377,7 @@ export default function StatsPage() {
                 sub="promedio"
                 icon="📈"
               />
-              <KpiCard label="Páginas únicas" value={fmt(pages.filter(p => p.requestPath !== "Others").length)} sub="distintas" icon="🗂" />
+              <KpiCard label="Páginas únicas" value={fmt(realPages.length)} sub="distintas" icon="🗂" />
             </div>
 
             {/* Sparkline */}
@@ -397,6 +403,16 @@ export default function StatsPage() {
                       sub={`${p.visitors} visitante${p.visitors !== 1 ? "s" : ""} únicos`}
                     />
                   ))}
+                {restViews > 0 && (
+                  <BarRow
+                    label="Otras páginas"
+                    value={restViews}
+                    max={topPage}
+                    pct={Math.round(restViews / allPages.reduce((s, p) => s + (p.pageviews || 0), 0) * 100)}
+                    color="var(--adm-fg-muted)"
+                    sub="el resto de las páginas, sumadas"
+                  />
+                )}
               </Section>
               <Section title="De dónde vienen">
                 {refs.length === 0

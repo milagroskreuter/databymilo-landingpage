@@ -20,7 +20,7 @@ export async function GET(request) {
     const [counts, pages, referrers, devices, countries, browsers, dailyViews] =
       await Promise.allSettled([
         vaFetch("/visits/count", range, token),
-        vaFetch("/visits/aggregate", { ...range, by: "requestPath", limit: "10" }, token),
+        vaFetch("/visits/aggregate", { ...range, by: "requestPath", limit: "100" }, token),
         vaFetch("/visits/aggregate", { ...range, by: "referrerHostname", limit: "10" }, token),
         vaFetch("/visits/aggregate", { ...range, by: "deviceType" }, token),
         vaFetch("/visits/aggregate", { ...range, by: "country", limit: "8" }, token),
