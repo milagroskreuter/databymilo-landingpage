@@ -2,6 +2,8 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { syncCompetitors } from "@/lib/marketing/competitors/sync";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
+export const fetchCache = "force-no-store"; // si no, Next sirve lecturas viejas de la base
 export const maxDuration = 60;
 
 // Corre una vez por día (ver vercel.json): actualiza seguidores y publicaciones

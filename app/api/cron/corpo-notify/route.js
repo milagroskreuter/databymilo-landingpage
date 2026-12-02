@@ -2,6 +2,8 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { notifyNewPost } from "@/lib/corpo";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
+export const fetchCache = "force-no-store"; // si no, Next sirve lecturas viejas de la base
 
 // Revisa las notas programadas: cuando llega su fecha pasan a estar visibles
 // solas, sin que nadie "publique", así que acá se detectan y se avisa a Edición

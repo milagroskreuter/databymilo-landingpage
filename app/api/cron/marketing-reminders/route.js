@@ -5,6 +5,8 @@ import { computeReminders } from "@/lib/marketing/content/reminders";
 import { arDateKey, arDayStartISO, DAY_MS } from "@/lib/marketing/content/dates";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
+export const fetchCache = "force-no-store"; // si no, Next sirve lecturas viejas de la base
 
 // Corre una vez por día (ver vercel.json). Avisa en la campanita (y por mail):
 // piezas para hoy, piezas atrasadas y redes principales sin nada en 7 días.

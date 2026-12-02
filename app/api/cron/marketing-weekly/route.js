@@ -2,6 +2,8 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { sendWeeklySummary } from "@/lib/marketing/metrics/weekly";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
+export const fetchCache = "force-no-store"; // si no, Next sirve lecturas viejas de la base
 export const maxDuration = 60;
 
 // Corre los lunes (ver vercel.json): manda el resumen de la semana pasada por
