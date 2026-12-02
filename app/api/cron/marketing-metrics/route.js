@@ -2,6 +2,10 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { runSync } from "@/lib/marketing/metrics/sync";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
+// Sin esto Next guarda en caché las lecturas de la base y el cron ve las cuentas
+// como estaban antes (por ejemplo, Instagram "no conectada" aunque ya lo esté).
+export const fetchCache = "force-no-store";
 export const maxDuration = 60;
 
 // Renueva los tokens que están por vencer, guarda los seguidores del día y
