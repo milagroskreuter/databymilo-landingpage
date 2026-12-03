@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import Reveal from "../primitives/Reveal";
 import TypeEyebrow from "../primitives/TypeEyebrow";
+import { PAID_COVERS } from "../../lib/paidCovers";
+
 export default function Resources({ resources = [], paidResources = [] }) {
   return (
     <section id="recursos" className="section">
@@ -59,10 +61,7 @@ export default function Resources({ resources = [], paidResources = [] }) {
   );
 }
 
-const PAID_IMAGES = {
-  "presentar-a-stakeholders": { src: "/portada-presentacion.svg", alt: "Portada de La Presentación que Funciona" },
-  "metodo-iman": { src: "/metodo-iman/portada.webp", alt: "Portada del ebook Método Imán" },
-};
+const PAID_IMAGES = PAID_COVERS;
 
 function PaidSection({ products }) {
   if (!products.length) return null;

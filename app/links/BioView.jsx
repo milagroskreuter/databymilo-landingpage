@@ -4,6 +4,7 @@ import { normalizeTheme, themeClasses, themeVars } from "@/lib/marketing/links/t
 import { LINKS_FONT_VARS } from "@/lib/marketing/links/fonts";
 import BioSubscribe from "./BioSubscribe";
 import BioVideos from "./BioVideos";
+import { getPaidCover } from "@/app/lib/paidCovers";
 
 // Links internos desde la bio: llevan UTM para ver en las estadísticas qué vino
 // de acá. BioTracker cambia utm_source por la red de origen cuando la conoce.
@@ -205,24 +206,32 @@ export default function BioView({ page, links, extras = null, preview = false, a
                     </a>
                   }
                 />
-                <div className="lk-res-list">
-                  {paid.map((r) => (
-                    <a
-                      key={r.slug}
-                      className="lk-res is-paid"
-                      href={go(bioHref(`/recursos/${r.slug}`, "recurso-pago"))}
-                      data-mk-utm=""
-                    >
-                      <span className="lk-res-swatch" style={{ background: r.color }} aria-hidden="true">
-                        <LinkIcon id="book" size={18} />
-                      </span>
-                      <span className="lk-res-body">
-                        <span className="lk-res-title">{r.title}</span>
-                        {r.desc ? <span className="lk-res-meta">{r.desc}</span> : null}
-                      </span>
-                      <span className="lk-res-tag">{r.price || "Ver"}</span>
-                    </a>
-                  ))}
+                <div className="lk-paid-grid">
+                  {paid.map((r) => {
+                    const cover = getPaidCover(r.slug);
+                    return (
+                      <a
+                        key={r.slug}
+                        className="lk-paid"
+                        href={go(bioHref(`/recursos/${r.slug}`, "recurso-pago"))}
+                        data-mk-utm=""
+                      >
+                        <span className="lk-paid-cover" aria-hidden="true">
+                          {cover ? (
+                            <img src={cover.src} alt="" loading="lazy" decoding="async" />
+                          ) : (
+                            <span className="lk-paid-swatch" style={{ background: r.color }}>
+                              <LinkIcon id="book" size={26} />
+                            </span>
+                          )}
+                        </span>
+                        <span className="lk-paid-body">
+                          <span className="lk-paid-title">{r.title}</span>
+                          <span className="lk-paid-cta">Ver guía →</span>
+                        </span>
+                      </a>
+                    );
+                  })}
                 </div>
               </section>
             ) : null}
