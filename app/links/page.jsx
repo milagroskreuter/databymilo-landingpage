@@ -1,15 +1,17 @@
 import { getBioPage, DEFAULT_PAGE } from "@/lib/marketing/links/data";
+import { getBioExtras, EMPTY_EXTRAS } from "@/lib/marketing/links/extras";
 import BioTracker from "./BioTracker";
 import BioView from "./BioView";
 import "./links.css";
 
 // Página de links de la bio (reemplaza Linktree). Se administra en
 // /administracion-general/marketing/links y se refresca sola al guardar.
+// Lo automático (última nota, próxima carta, recursos, YouTube) se actualiza cada 5 minutos.
 export const revalidate = 300;
 
 export const metadata = {
   title: "Links",
-  description: "Guías, recursos gratis y la carta del domingo de Data by Milo, todo en un lugar.",
+  description: "La carta del domingo, Edición Corpo, guías, recursos gratis y videos de Data by Milo, todo en un lugar.",
   alternates: { canonical: "https://databymilo.me/links" },
   // Página para la bio de las redes: no compite en buscadores con la home.
   robots: { index: false, follow: true },
@@ -39,8 +41,17 @@ async function loadPage() {
   }
 }
 
+async function loadExtras() {
+  try {
+    return await getBioExtras();
+  } catch (err) {
+    console.error("links extras error:", err.message);
+    return EMPTY_EXTRAS;
+  }
+}
+
 export default async function LinksPage() {
-  const { page, links } = await loadPage();
+  const [{ page, links }, extras] = await Promise.all([loadPage(), loadExtras()]);
   return (
     <>
       <style
@@ -49,7 +60,7 @@ export default async function LinksPage() {
           __html: `${HIDE_SITE_CHROME}body:has(.mk-links-page){background:${page.theme?.bg?.color || "#fdf5ec"}}`,
         }}
       />
-      <BioView page={page} links={links} />
+      <BioView page={page} links={links} extras={extras} />
       <BioTracker />
     </>
   );
