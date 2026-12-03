@@ -4,6 +4,7 @@ import BioTab from "./BioTab";
 import LinksTab from "./LinksTab";
 import StatsTab from "./StatsTab";
 import FunnelTab from "./FunnelTab";
+import SectionsTab from "./SectionsTab";
 import LinkForm from "./LinkForm";
 import { api } from "./util";
 
@@ -11,6 +12,7 @@ const TABS = [
   { id: "bio", label: "Página de bio" },
   { id: "links", label: "Links cortos" },
   { id: "stats", label: "Estadísticas" },
+  { id: "secciones", label: "Bio por sección" },
   { id: "funnel", label: "Embudo" },
 ];
 
@@ -178,6 +180,7 @@ export default function LinksAdmin() {
         {tab === "stats" && (
           <StatsTab links={links ?? []} linkFilter={statsLink} onClearFilter={() => setStatsLink(null)} onPickLink={setStatsLink} />
         )}
+        {tab === "secciones" && <SectionsTab />}
         {tab === "funnel" && <FunnelTab />}
       </div>
 

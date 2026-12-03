@@ -4,6 +4,7 @@ import { normalizeTheme, themeClasses, themeVars } from "@/lib/marketing/links/t
 import { LINKS_FONT_VARS } from "@/lib/marketing/links/fonts";
 import BioSubscribe from "./BioSubscribe";
 import BioVideos from "./BioVideos";
+import BioStart from "./BioStart";
 import { getPaidCover } from "@/app/lib/paidCovers";
 
 // Links internos desde la bio: llevan UTM para ver en las estadísticas qué vino
@@ -59,6 +60,8 @@ export default function BioView({ page, links, extras = null, preview = false, a
             aria-label={s.label}
             title={s.label}
             className="mk-links-social"
+            data-bio-sec="redes"
+            data-bio-item={s.id}
           >
             <LinkIcon id={s.id} size={18} />
           </a>
@@ -72,6 +75,8 @@ export default function BioView({ page, links, extras = null, preview = false, a
   const post = extras?.latestPost;
   const free = extras?.freeResources ?? [];
   const paid = extras?.paidResources ?? [];
+  const top = extras?.topPosts ?? [];
+  const start = extras?.startPaths ?? [];
   const yt = extras?.youtube ?? { url: "", videos: [] };
   const ytUrl = page?.socials?.youtube || yt.url;
 
@@ -106,7 +111,11 @@ export default function BioView({ page, links, extras = null, preview = false, a
             {links.length === 0 ? (
               <a className="mk-links-btn" style={delay()}>
                 <span className="mk-links-btn-text">Tus botones van a aparecer acá</span>
-                {theme.button.arrow ? <span className="mk-links-btn-arrow" aria-hidden="true">→</span> : null}
+                {theme.button.arrow ? (
+                  <span className="mk-links-btn-arrow" aria-hidden="true">
+                    →
+                  </span>
+                ) : null}
               </a>
             ) : (
               links.map((l) => (
@@ -114,6 +123,8 @@ export default function BioView({ page, links, extras = null, preview = false, a
                   key={l.id}
                   href={go(`/go/${l.slug}?via=bio`)}
                   data-mk-bio={preview ? undefined : ""}
+                  data-bio-sec="boton"
+                  data-bio-item={l.slug}
                   className={`mk-links-btn${l.featured ? " is-featured" : ""}${l.icon ? " has-icon" : ""}`}
                   style={delay()}
                 >
@@ -137,14 +148,21 @@ export default function BioView({ page, links, extras = null, preview = false, a
         {preview && !extras ? (
           <div className="lk-auto-note" style={delay()}>
             Debajo de tus botones se agregan solas: la suscripción a la carta y a Edición Corpo (con el spoiler de la
-            próxima carta), tu última nota, tus últimos recursos y tu canal de YouTube.
+            próxima carta), tu última nota, lo más leído del mes, "¿Por dónde empiezo?", tus últimos recursos y tu canal
+            de YouTube.
           </div>
         ) : null}
 
         {extras ? (
           <>
             <div style={delay()}>
-              <BioSubscribe nextCarta={extras.nextCarta} preview={preview} />
+              <BioSubscribe
+                nextCarta={extras.nextCarta}
+                nextStep={
+                  free[0] ? { ...free[0], href: bioHref(`/recursos/${free[0].slug}`, "post-suscripcion") } : null
+                }
+                preview={preview}
+              />
             </div>
 
             {post ? (
@@ -153,12 +171,24 @@ export default function BioView({ page, links, extras = null, preview = false, a
                   eyebrow="edición corpo"
                   title="Mi última nota"
                   action={
-                    <a className="lk-sec-more" href={go(bioHref("/blog", "blog"))} data-mk-utm="">
+                    <a
+                      className="lk-sec-more"
+                      href={go(bioHref("/blog", "blog"))}
+                      data-mk-utm=""
+                      data-bio-sec="nota"
+                      data-bio-item="todas"
+                    >
                       Todas →
                     </a>
                   }
                 />
-                <a className="lk-note" href={go(bioHref(`/blog/${post.slug}`, "nota"))} data-mk-utm="">
+                <a
+                  className="lk-note"
+                  href={go(bioHref(`/blog/${post.slug}`, "nota"))}
+                  data-mk-utm=""
+                  data-bio-sec="nota"
+                  data-bio-item={post.slug}
+                >
                   {post.cover ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img className="lk-note-cover" src={post.cover} alt="" loading="lazy" />
@@ -173,12 +203,52 @@ export default function BioView({ page, links, extras = null, preview = false, a
               </section>
             ) : null}
 
+            {top.length > 0 ? (
+              <section style={delay()}>
+                <SectionHead eyebrow="lo que más se lee" title="Lo más leído" />
+                <ol className="lk-top">
+                  {top.map((p, n) => (
+                    <li key={p.slug}>
+                      <a
+                        className="lk-top-item"
+                        href={go(bioHref(`/blog/${p.slug}`, "mas-leido"))}
+                        data-mk-utm=""
+                        data-bio-sec="mas-leido"
+                        data-bio-item={p.slug}
+                      >
+                        <span className="lk-top-n" aria-hidden="true">
+                          {n + 1}
+                        </span>
+                        <span className="lk-top-title">{p.title}</span>
+                        <span className="lk-top-arrow" aria-hidden="true">
+                          →
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ) : null}
+
+            {start.length > 0 ? (
+              <section style={delay()}>
+                <BioStart paths={start} preview={preview} />
+              </section>
+            ) : null}
+
             {free.length > 0 ? (
               <section style={delay()}>
                 <SectionHead eyebrow="para descargar" title="Recursos gratis" />
                 <div className="lk-res-list">
                   {free.map((r) => (
-                    <a key={r.slug} className="lk-res" href={go(bioHref(`/recursos/${r.slug}`, "recurso-gratis"))} data-mk-utm="">
+                    <a
+                      key={r.slug}
+                      className="lk-res"
+                      href={go(bioHref(`/recursos/${r.slug}`, "recurso-gratis"))}
+                      data-mk-utm=""
+                      data-bio-sec="recurso-gratis"
+                      data-bio-item={r.slug}
+                    >
                       <span className="lk-res-swatch" style={{ background: r.color }} aria-hidden="true">
                         <LinkIcon id="gift" size={18} />
                       </span>
@@ -201,7 +271,13 @@ export default function BioView({ page, links, extras = null, preview = false, a
                   eyebrow="para ir más a fondo"
                   title="Guías completas"
                   action={
-                    <a className="lk-sec-more" href={go(bioHref("/recursos", "recursos"))} data-mk-utm="">
+                    <a
+                      className="lk-sec-more"
+                      href={go(bioHref("/recursos", "recursos"))}
+                      data-mk-utm=""
+                      data-bio-sec="guia-paga"
+                      data-bio-item="todas"
+                    >
                       Ver todo →
                     </a>
                   }
@@ -215,6 +291,8 @@ export default function BioView({ page, links, extras = null, preview = false, a
                         className="lk-paid"
                         href={go(bioHref(`/recursos/${r.slug}`, "recurso-pago"))}
                         data-mk-utm=""
+                        data-bio-sec="guia-paga"
+                        data-bio-item={r.slug}
                       >
                         <span className="lk-paid-cover" aria-hidden="true">
                           {cover ? (
@@ -243,7 +321,14 @@ export default function BioView({ page, links, extras = null, preview = false, a
                   title="Mi canal de YouTube"
                   action={
                     yt.videos.length > 0 && ytUrl ? (
-                      <a className="lk-sec-more" href={go(ytUrl)} target={preview ? undefined : "_blank"} rel="noopener noreferrer">
+                      <a
+                        className="lk-sec-more"
+                        href={go(ytUrl)}
+                        target={preview ? undefined : "_blank"}
+                        rel="noopener noreferrer"
+                        data-bio-sec="youtube"
+                        data-bio-item="canal"
+                      >
                         Ver canal →
                       </a>
                     ) : null
@@ -252,13 +337,22 @@ export default function BioView({ page, links, extras = null, preview = false, a
                 {yt.videos.length > 0 ? (
                   <BioVideos videos={yt.videos} preview={preview} />
                 ) : (
-                  <a className="lk-yt" href={go(ytUrl)} target={preview ? undefined : "_blank"} rel="noopener noreferrer">
+                  <a
+                    className="lk-yt"
+                    href={go(ytUrl)}
+                    target={preview ? undefined : "_blank"}
+                    rel="noopener noreferrer"
+                    data-bio-sec="youtube"
+                    data-bio-item="canal"
+                  >
                     <span className="lk-yt-icon" aria-hidden="true">
                       <LinkIcon id="youtube" size={22} />
                     </span>
                     <span className="lk-res-body">
                       <span className="lk-res-title">Se vienen videos</span>
-                      <span className="lk-res-meta">Suscribite al canal y enterate primero cuando suba el primero.</span>
+                      <span className="lk-res-meta">
+                        Suscribite al canal y enterate primero cuando suba el primero.
+                      </span>
                     </span>
                     <span className="lk-res-tag">Suscribirme</span>
                   </a>
@@ -278,7 +372,11 @@ export default function BioView({ page, links, extras = null, preview = false, a
         {page?.footer || theme.extras.showSiteLink ? (
           <footer className="mk-links-foot" style={delay()}>
             {page?.footer ? <p>{page.footer}</p> : null}
-            {theme.extras.showSiteLink ? <a href={go("/")}>databymilo.me</a> : null}
+            {theme.extras.showSiteLink ? (
+              <a href={go("/")} data-bio-sec="sitio">
+                databymilo.me
+              </a>
+            ) : null}
           </footer>
         ) : null}
       </div>

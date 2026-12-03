@@ -634,6 +634,150 @@
   .lk-paid-swatch { transition: none; }
 }
 
+/* ---------- Después de suscribirse: recurso gratis a un toque ---------- */
+.lk-next {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  margin-top: 16px;
+  padding: 13px 15px;
+  text-align: left;
+  text-decoration: none;
+  font: inherit;
+  color: var(--lk-feat-fg);
+  border-radius: calc(var(--lk-card-radius) * 0.7);
+  border: 1.5px dashed color-mix(in srgb, var(--lk-feat-fg) 55%, transparent);
+  background: rgba(0, 0, 0, 0.14);
+  cursor: pointer;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+.lk-next:hover:not(:disabled) { background: rgba(0, 0, 0, 0.22); transform: translateY(-1px); }
+.lk-next:disabled { cursor: default; }
+.lk-next:focus-visible { outline: 3px solid color-mix(in srgb, var(--lk-feat-fg) 50%, transparent); outline-offset: 2px; }
+.lk-next-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--lk-feat-fg) 70%, transparent);
+}
+.lk-next-title { font-weight: 700; font-size: 15px; line-height: 1.3; }
+.lk-next-cta { margin-top: 2px; font-size: 13.5px; font-weight: 700; }
+.lk-next.is-done { border-style: solid; }
+
+/* ---------- Botón fijo de suscripción (solo celu) ---------- */
+.lk-sticky { display: none; }
+@media (max-width: 640px) {
+  .lk-sticky {
+    display: block;
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+    transform: translateY(calc(100% + 24px));
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 200ms ease;
+  }
+  .lk-sticky.is-on { transform: none; opacity: 1; pointer-events: auto; }
+}
+.lk-sticky-btn {
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  height: 52px;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 999px;
+  background: var(--lk-feat-bg);
+  color: var(--lk-feat-fg);
+  font-family: var(--lk-font-body);
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--lk-feat-bg) 40%, transparent), 0 2px 6px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+}
+.lk-sticky-btn:focus-visible { outline: 3px solid color-mix(in srgb, var(--lk-accent) 55%, transparent); outline-offset: 3px; }
+
+/* ---------- Lo más leído ---------- */
+.lk-top {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--lk-btn-bg);
+  border: 1px solid var(--lk-card-line);
+  border-radius: var(--lk-card-radius);
+}
+.lk-btn-shadow .lk-top { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06); }
+.lk-top li + li { border-top: 1px solid var(--lk-card-line); }
+.lk-top-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  text-decoration: none;
+  color: var(--lk-btn-fg);
+  transition: background-color 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.lk-top-item:hover { background: color-mix(in srgb, var(--lk-accent) 7%, transparent); }
+.lk-top-item:focus-visible { outline: 3px solid color-mix(in srgb, var(--lk-accent) 55%, transparent); outline-offset: -3px; }
+.lk-top-n {
+  flex-shrink: 0;
+  width: 26px;
+  font-family: var(--lk-font-title);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1;
+  text-align: center;
+  color: var(--lk-accent);
+}
+.lk-top-title { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; line-height: 1.35; }
+.lk-top-arrow { flex-shrink: 0; color: var(--lk-accent); font-weight: 700; }
+
+/* ---------- ¿Por dónde empiezo? ---------- */
+.lk-start-options { display: flex; flex-direction: column; gap: 8px; }
+.lk-start-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 16px;
+  text-align: left;
+  font-family: var(--lk-font-body);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--lk-btn-fg);
+  background: var(--lk-btn-bg);
+  border: 1.5px solid var(--lk-card-line);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.lk-start-opt::after { content: "→"; color: var(--lk-accent); transition: transform 160ms ease; }
+.lk-start-opt:hover { border-color: color-mix(in srgb, var(--lk-accent) 55%, transparent); }
+.lk-start-opt.is-on { border-color: var(--lk-accent); background: color-mix(in srgb, var(--lk-accent) 10%, var(--lk-btn-bg)); }
+.lk-start-opt.is-on::after { transform: rotate(90deg); }
+.lk-start-opt:focus-visible { outline: 3px solid color-mix(in srgb, var(--lk-accent) 55%, transparent); outline-offset: 2px; }
+.lk-start-panel { margin-top: 12px; animation: lk-in 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.lk-start-hint { margin: 0 0 10px 4px; font-size: 13px; line-height: 1.45; color: color-mix(in srgb, var(--lk-text) 78%, transparent); }
+.lk-res-cover {
+  flex-shrink: 0;
+  width: 44px;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 4px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+}
+
 /* ---------- YouTube ---------- */
 .lk-videos { position: relative; }
 .lk-videos-track {
@@ -726,4 +870,9 @@
   line-height: 1.5;
   color: color-mix(in srgb, var(--lk-text) 80%, transparent);
   text-align: center;
+}
+
+/* Lugar abajo para que el botón fijo no tape el final de la página. */
+@media (max-width: 640px) {
+  .mk-links-page:has(.lk-sticky) { padding-bottom: 96px; }
 }

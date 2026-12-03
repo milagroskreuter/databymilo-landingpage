@@ -40,6 +40,8 @@ export default function BioVideos({ videos, preview = false }) {
             key={v.id}
             className="lk-video"
             href={preview ? undefined : `https://www.youtube.com/watch?v=${v.id}`}
+            data-bio-sec="youtube"
+            data-bio-item={v.id}
             target={preview ? undefined : "_blank"}
             rel={preview ? undefined : "noopener noreferrer"}
           >
